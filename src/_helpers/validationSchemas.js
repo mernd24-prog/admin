@@ -2576,9 +2576,17 @@ export const productVariantsValidationSchema = Yup.mixed().test(
       const hasGstRate =
         variant?.gstRate !== undefined &&
         variant?.gstRate !== null &&
-        variant?.gstRate !== "";
+        String(variant?.gstRate).trim() !== "";
 
       const gstRate = Number(variant?.gstRate);
+      if (!hasGstRate) {
+        errors.push(new Yup.ValidationError("GST rate is required.", variant?.gstRate, `variants.${index}.gstRate`));
+      } else if (!Number.isFinite(gstRate) || gstRate < 0 || gstRate > 100) {
+        errors.push(new Yup.ValidationError("GST rate must be between 0 and 100.", variant?.gstRate, `variants.${index}.gstRate`));
+      } else if (Math.abs(gstRate * 100 - Math.round(gstRate * 100)) > 0.000001) {
+        errors.push(new Yup.ValidationError("GST rate can have no more than two decimal places.", variant?.gstRate, `variants.${index}.gstRate`));
+      }
+
 
       // if (!String(variant?.sku || "").trim()) {
       //   errors.push(

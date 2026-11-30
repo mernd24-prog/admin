@@ -1548,7 +1548,8 @@ const VariantBuilder = ({
                       </div>
                       <div>
                         <FormInput
-                          label="GST Rate (%) — Optional"
+                          label="GST Rate (%)"
+                          required
                           name={`variants.${idx}.gstRate`}
                           data-error-field={
                             variantErrors.gstRate ? "variants" : undefined
