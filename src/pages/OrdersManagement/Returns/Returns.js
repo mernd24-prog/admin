@@ -343,47 +343,11 @@ function QCEvidenceUploader({
     }
   };
 
-  // const removeUrl = (url) => {
-  //   onChange(joinEvidenceUrls(urls.filter((item) => item !== url)));
-  // };
-
-  // const CLASS_SECTION = "rounded-xl border border-gray-200 bg-white p-4";
-
-  // const CLASS_SECTION_HEADER = "mb-4";
-
-  // const CLASS_SECTION_TITLE = "text-sm font-semibold text-gray-900";
-
-  // const CLASS_SECTION_DESCRIPTION = "mt-1 text-xs text-gray-500";
-
-  // const CLASS_DETAIL_GRID = "grid grid-cols-1 gap-3 md:grid-cols-2";
-
-  // const CLASS_DETAIL_CARD = "rounded-lg border border-gray-100 bg-gray-50 p-3";
-
-  // const CLASS_DETAIL_LABEL = "text-xs text-gray-500";
-
-  // const CLASS_DETAIL_VALUE = "mt-1 font-medium text-gray-900";
-
-  // const CLASS_MONO_VALUE = "mt-1 break-all font-inter text-xs text-gray-800";
-
-  // const CLASS_ITEM_CARD = "rounded-xl border border-gray-200 bg-gray-50 p-4";
-
-  // const CLASS_ITEM_DETAIL_CARD =
-  //   "rounded-lg border border-gray-200 bg-white p-3";
-
-  // const CLASS_ITEM_DETAIL_VALUE = "mt-1 text-xs font-medium text-gray-800";
-
-  // const CLASS_EMPTY_STATE =
-  //   "rounded-lg border border-dashed border-gray-200 bg-gray-50 p-4 text-center text-xs text-gray-500";
-
-  // const CLASS_ATTEMPT_CARD =
-  //   "rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-600";
-
-  // const CLASS_INNER_WHITE_CARD =
-  //   "rounded-lg border border-gray-100 bg-white p-3";
+ 
 
   return (
     <div className="md:col-span-2 rounded-lg border border-dashed border-[#d8caa6] bg-[#fffaf0] p-3">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-2 flex items-start justify-between gap-2">
         <div>
           <div className="text-sm font-semibold text-gray-800">
             QC evidence images{" "}
@@ -395,7 +359,7 @@ function QCEvidenceUploader({
           </div>
         </div>
         <label
-          className={`inline-flex cursor-pointer items-center rounded-md border border-[#CE9F2D] px-3 py-2 text-xs font-semibold text-[#8A5A00] ${uploading ? "pointer-events-none opacity-60" : "bg-white hover:bg-[#fff3d6]"}`}
+          className={`inline-flex shrink-0 cursor-pointer items-center rounded-md border border-[#CE9F2D] px-3 py-2 text-xs font-semibold text-[#8A5A00] ${uploading ? "pointer-events-none opacity-60" : "bg-white hover:bg-[#fff3d6]"}`}
         >
           {uploading ? "Uploading..." : "Upload images"}
           <input
@@ -409,7 +373,38 @@ function QCEvidenceUploader({
         </label>
       </div>
 
-      <Input
+      {urls.length > 0 ? (
+        <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+          {urls.map((url, index) => (
+            <div
+              key={`${url}-${index}`}
+              className="relative overflow-hidden rounded-md border border-[#e7dcc2] bg-white"
+            >
+              <a href={url} target="_blank" rel="noreferrer" title="Open evidence image">
+                <img
+                  src={url}
+                  alt={`QC evidence ${index + 1}`}
+                  loading="lazy"
+                  className="h-28 w-full object-cover"
+                  onError={(event) => {
+                    event.currentTarget.style.display = "none";
+                  }}
+                />
+              </a>
+              <button
+                type="button"
+                aria-label={`Remove QC evidence image ${index + 1}`}
+                onClick={() => onChange(joinEvidenceUrls(urls.filter((_, urlIndex) => urlIndex !== index)))}
+                className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-sm font-bold text-white hover:bg-black"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {/* <Input
         type="textarea"
         labelName="Or paste inspection photo links (one per line)"
         value={value}
@@ -419,7 +414,7 @@ function QCEvidenceUploader({
         showLengthCount={true}
         limitMessage="Each evidence URL must be a valid HTTP/HTTPS URL of at most 2048 characters."
         error={error}
-      />
+      /> */}
     </div>
   );
 }
