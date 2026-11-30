@@ -50,7 +50,7 @@ import { EmptyState } from "../OrdersManagement/Orders/components/ViewOrders";
 const REGISTERS = [
   ["sales", "Sales Register"],
   ["collections", "Collections"],
-  ["refunds", "Refund Register"],
+  ["refunds", "Seller Refund Adjustments"],
   ["platform-revenue", "Platform Revenue"],
   ["seller-payable", "Seller Payable"],
   ["payouts", "Payouts & Settlements"],
@@ -58,13 +58,7 @@ const REGISTERS = [
   ["tcs-tds", "TCS / TDS"],
   ["razorpay", "Razorpay Reconciliation"],
 ];
-const BASIS_OPTIONS = [
-  ["Order date", "order_date"],
-  ["Payment captured date", "payment_date"],
-  ["Invoice date", "invoice_date"],
-  ["Payout date", "payout_date"],
-  ["Settlement date", "settlement_date"],
-].map(([label, value]) => ({ label, value }));
+const BASIS_OPTIONS = [{ label: "Order cohort / event dates", value: "order_date" }];
 const PROVIDER_OPTIONS = ["razorpay", "cod", "wallet"].map((value) => ({
   label: value.toUpperCase(),
   value,
@@ -132,6 +126,7 @@ export default function CaFinanceAnalytics() {
   const fileRef = useRef(null);
   const registerAbortRef = useRef(null);
   const registerRequestRef = useRef(0);
+  const overviewRequestRef = useRef(0);
   const [filters, setFilters] = useState({
     basis: "order_date",
     fromDate: "",
@@ -185,11 +180,12 @@ export default function CaFinanceAnalytics() {
   const [activeAnalyticsTab, setActiveAnalyticsTab] = useState("trends");
 
   const analyticsTabs = [
-    { value: "trends", label: "Daily Orders and GMV" },
+    { value: "trends", label: "Daily Orders and Net Product Sales" },
     { value: "reconciliation", label: "Reconciliation Checks" },
   ];
 
   const loadOverview = useCallback(async () => {
+    const requestId = ++overviewRequestRef.current;
     setOverviewLoading(true);
     try {
       const [a, b, c] = await Promise.all([
@@ -197,15 +193,20 @@ export default function CaFinanceAnalytics() {
         axiosPrivate.get(`${base}/trends`, { params: overviewQuery }),
         axiosPrivate.get(`${base}/reconciliation`, { params: overviewQuery }),
       ]);
+      if (requestId !== overviewRequestRef.current) return;
       setSummary(unwrap(a));
       setTrends(unwrap(b));
       setChecks(unwrap(c).checks || []);
     } catch (error) {
+      if (requestId !== overviewRequestRef.current) return;
+      setSummary({ cards: {} });
+      setTrends([]);
+      setChecks([]);
       toast.error(
         error?.response?.data?.message || "Unable to load finance summary.",
       );
     } finally {
-      setOverviewLoading(false);
+      if (requestId === overviewRequestRef.current) setOverviewLoading(false);
     }
   }, [base, overviewQuery]);
   const loadRegister = useCallback(async () => {
@@ -444,7 +445,7 @@ export default function CaFinanceAnalytics() {
         },
         ...identities,
         { key: "gross_amount", label: "Original gross", render: money },
-        { key: "refund_amount", label: "Refund / reversal", render: money },
+        { key: "refund_amount", label: "Seller payout reversal", render: money },
         { key: "net_amount", label: "Remaining payable", render: money },
         {
           key: "status",
@@ -723,14 +724,14 @@ export default function CaFinanceAnalytics() {
               key={key}
               title={label}
               value={
-                value === null
+                value == null
                   ? "Unavailable"
                   : count
                     ? Number(value || 0).toLocaleString("en-IN")
                     : financeMoney(value)
               }
               description={
-                value === null ? "Awaiting provider/import evidence" : undefined
+                value == null ? summary.unavailableReasons?.[key] || "Awaiting verified source data" : undefined
               }
               icon={<Icon size={18} />}
               loading={overviewLoading}
