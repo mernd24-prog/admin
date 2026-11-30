@@ -140,7 +140,7 @@ const ACTION_TITLES = {
 };
 
 const FILTER_FIELDS = [
-  { key: "returnNumber", type: "text", label: "Return #", width: "w-48" },
+  // { key: "returnNumber", type: "text", label: "Return #", width: "w-48" },
 
   {
     key: "sellerId",
@@ -835,14 +835,16 @@ const Returns = () => {
           returnRequest?.refundAmount ||
           returnRequest?.refundBreakup?.totalRefundAmount ||
           "",
-        trackingNumber: type === "replacement_ship"
-          ? returnRequest?.replacement?.trackingNumber || ""
-          : returnRequest?.trackingNumber || "",
+        trackingNumber:
+          type === "replacement_ship"
+            ? returnRequest?.replacement?.trackingNumber || ""
+            : returnRequest?.trackingNumber || "",
         trackingUrl: returnRequest?.returnToCustomer?.trackingUrl || "",
         provider: returnRequest?.reverseShipment?.provider || "manual",
-        courierName: type === "replacement_ship"
-          ? returnRequest?.replacement?.courierName || ""
-          : returnRequest?.reverseShipment?.courierName || "",
+        courierName:
+          type === "replacement_ship"
+            ? returnRequest?.replacement?.courierName || ""
+            : returnRequest?.reverseShipment?.courierName || "",
         referenceId: ["refund", "retry_refund"].includes(type)
           ? returnRequest?.refund?.referenceId ||
             `return_${returnId(returnRequest)}`
@@ -1321,7 +1323,8 @@ const Returns = () => {
         sortable: true,
         render: (value, row) =>
           ["replacement", "exchange"].includes(row.resolution)
-            ? "Replacement" : money(value || row.refundBreakup?.totalRefundAmount),
+            ? "Replacement"
+            : money(value || row.refundBreakup?.totalRefundAmount),
       },
       {
         key: "createdAt",
@@ -1363,7 +1366,9 @@ const Returns = () => {
             case "refundAmount":
               value = ["replacement", "exchange"].includes(row.resolution)
                 ? "Replacement"
-                : money(row.refundAmount || row.refundBreakup?.totalRefundAmount);
+                : money(
+                    row.refundAmount || row.refundBreakup?.totalRefundAmount,
+                  );
               break;
             case "createdAt":
               value = formatDateTime12Hour(row.createdAt);
@@ -1690,7 +1695,10 @@ const Returns = () => {
           }
 
           if (["qc_passed", "qc_completed"].includes(row.status)) {
-            if (!isSeller && getAllowedReturnResolutions(row).includes("refund")) {
+            if (
+              !isSeller &&
+              getAllowedReturnResolutions(row).includes("refund")
+            ) {
               actions.push({
                 label: "Process Refund",
                 icon: (
@@ -2060,7 +2068,9 @@ const Returns = () => {
                 {
                   label: "Return Window",
                   value: detailReturn?.policySnapshot?.returnWindowDays
-                    ? formatReturnDuration(detailReturn.policySnapshot.returnWindowDays)
+                    ? formatReturnDuration(
+                        detailReturn.policySnapshot.returnWindowDays,
+                      )
                     : "Not available",
                 },
                 {
@@ -2095,11 +2105,16 @@ const Returns = () => {
                 },
                 {
                   label: "Scheduled Pickup",
-                  value: formatDateTime12Hour(detailReturn?.reverseShipment?.pickupScheduledAt),
+                  value: formatDateTime12Hour(
+                    detailReturn?.reverseShipment?.pickupScheduledAt,
+                  ),
                 },
                 {
                   label: "Expected Warehouse Arrival",
-                  value: formatDateTime12Hour(detailReturn?.reverseShipment?.shipment?.expected_delivery_at),
+                  value: formatDateTime12Hour(
+                    detailReturn?.reverseShipment?.shipment
+                      ?.expected_delivery_at,
+                  ),
                 },
                 {
                   label: "Shipment Status",
@@ -2115,22 +2130,27 @@ const Returns = () => {
                 </div>
               ))}
             </div>
-            {canViewShipments && getReturnShipmentLinks(detailReturn || {}).map(link => (
-              <Button
-                key={link.label}
-                onClick={() => navigate(link.path)}
-                requiredModule="delivery"
-                requiredAction="view"
-                className="mt-3 mr-3 inline-flex items-center gap-2"
-              >
-                <MdLocalShipping aria-hidden="true" size={16} />
-                {link.label}
-              </Button>
-            ))}
-            {(detailReturn?.replacementOrderId || detailReturn?.replacement?.orderId) &&
-              !getReturnShipmentLinks(detailReturn || {}).some(link => link.label === "View Replacement Shipment") && (
+            {canViewShipments &&
+              getReturnShipmentLinks(detailReturn || {}).map((link) => (
+                <Button
+                  key={link.label}
+                  onClick={() => navigate(link.path)}
+                  requiredModule="delivery"
+                  requiredAction="view"
+                  className="mt-3 mr-3 inline-flex items-center gap-2"
+                >
+                  <MdLocalShipping aria-hidden="true" size={16} />
+                  {link.label}
+                </Button>
+              ))}
+            {(detailReturn?.replacementOrderId ||
+              detailReturn?.replacement?.orderId) &&
+              !getReturnShipmentLinks(detailReturn || {}).some(
+                (link) => link.label === "View Replacement Shipment",
+              ) && (
                 <p className="mt-3 text-sm text-gray-500">
-                  Replacement order created. Use Ship Replacement to book its shipment.
+                  Replacement order created. Use Ship Replacement to book its
+                  shipment.
                 </p>
               )}
           </FormSection>
@@ -2226,7 +2246,11 @@ const Returns = () => {
 
                   },
                   {
-                    label: ["replacement", "exchange"].includes(detailReturn?.resolution) ? "Item Value" : "Refund",
+                    label: ["replacement", "exchange"].includes(
+                      detailReturn?.resolution,
+                    )
+                      ? "Item Value"
+                      : "Refund",
                     value: money(item.refundAmount),
                     className: "font-regular text-sm text-[#252238]",
                   },
@@ -2617,12 +2641,24 @@ const Returns = () => {
           {((!isSeller && action.type === "approve") ||
             ["refund", "retry_refund"].includes(action.type)) && (
             <FormSection
-              title={["replacement", "exchange"].includes(action.returnRequest?.resolution) ? "Item Value" : "Refund Details"}
+              title={
+                ["replacement", "exchange"].includes(
+                  action.returnRequest?.resolution,
+                )
+                  ? "Item Value"
+                  : "Refund Details"
+              }
               description="Review the approved item value and payment information."
             >
               <div className="space-y-4">
                 <FormInput
-                  label={["replacement", "exchange"].includes(action.returnRequest?.resolution) ? "Item Value" : "Refund Amount"}
+                  label={
+                    ["replacement", "exchange"].includes(
+                      action.returnRequest?.resolution,
+                    )
+                      ? "Item Value"
+                      : "Refund Amount"
+                  }
                   disabled
                   name="refundAmount"
                   type="number"
@@ -3175,7 +3211,7 @@ const Returns = () => {
                     className="rounded-xl border border-gray-200 bg-gray-50 p-4"
                   >
                     <div className="mb-4">
-                      <p className="text-sm font-semibold text-gray-900">
+                      <p className="text-sm font-semibold text-gray-900 truncate line-clamp-1">
                         {item.label}
                       </p>
 
@@ -3544,9 +3580,6 @@ const Returns = () => {
             </FormSection>
           )}
 
-          {/* =====================================================
-        RETURN TO CUSTOMER
-    ====================================================== */}
           {action.type === "return_customer" && (
             <FormSection
               title="Return-to-Customer Shipment"
