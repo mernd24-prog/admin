@@ -1,6 +1,9 @@
 import { shipmentStatusLabel } from "../../../utils/shipmentStatusLabel";
 import { DELIVERY_METHOD_OPTIONS } from "../../../constants/shippingOptions";
-import { reverseTrackingOptions, filterDoorstepShipmentOptions } from "../../../utils/returnTrackingOptions";
+import {
+  reverseTrackingOptions,
+  filterDoorstepShipmentOptions,
+} from "../../../utils/returnTrackingOptions";
 import React, {
   useCallback,
   useEffect,
@@ -645,10 +648,13 @@ const ShipmentTracking = () => {
   const trackingActionOptions = useMemo(
     () =>
       !shipmentPaymentGateApplies
-        ? filterDoorstepShipmentOptions(selectedShipment || {}, getTrackingActionOptions(
-            selectedShipment?.status || "initiated",
-            selectedShipment?.direction,
-          ))
+        ? filterDoorstepShipmentOptions(
+            selectedShipment || {},
+            getTrackingActionOptions(
+              selectedShipment?.status || "initiated",
+              selectedShipment?.direction,
+            ),
+          )
         : [],
     [selectedShipment, shipmentPaymentGateApplies],
   );
@@ -839,9 +845,16 @@ const ShipmentTracking = () => {
         const nextShipment = unwrapResult(response);
         setSelectedShipment(nextShipment);
         const nextAction = {
-          status: filterDoorstepShipmentOptions(nextShipment, getTrackingActionOptions(
-            nextShipment.status || "initiated", nextShipment.direction,
-          ))[0]?.value || nextShipment.status || "initiated",
+          status:
+            filterDoorstepShipmentOptions(
+              nextShipment,
+              getTrackingActionOptions(
+                nextShipment.status || "initiated",
+                nextShipment.direction,
+              ),
+            )[0]?.value ||
+            nextShipment.status ||
+            "initiated",
           note: "",
           location: "",
           courierName: nextShipment.courier_name || "",
@@ -1067,11 +1080,7 @@ const ShipmentTracking = () => {
         label: "Status",
         sortable: true,
         render: (value, row) => (
-          <StatusBadge
-            label={shipmentStatusLabel(row)}
-            status={value}
-            dot
-          />
+          <StatusBadge label={shipmentStatusLabel(row)} status={value} dot />
         ),
       },
       {
@@ -1224,10 +1233,10 @@ const ShipmentTracking = () => {
                 icon={<MdPerson aria-hidden="true" size={17} />}
                 label="Customer"
               >
-                {selectedShipment?.buyerName ||
+                {formatLabel(selectedShipment?.buyerName ||
                   selectedShipment?.buyer?.displayName ||
                   selectedShipment?.buyer?.email ||
-                  "Customer"}
+                  "Customer")}
               </ShipmentFact>
               <ShipmentFact
                 icon={<MdLocalShipping aria-hidden="true" size={17} />}
@@ -1269,22 +1278,30 @@ const ShipmentTracking = () => {
             {!isCancelledBeforeShipment(selectedShipment) && (
               <div className="grid grid-cols-1 gap-2 border-t border-gray-200 bg-white px-4 py-3 text-xs text-gray-500 sm:grid-cols-2">
                 <div>
-                  {selectedShipment?.direction === "reverse" ? "Collected at:" : "Shipment date:"}{" "}
+                  {selectedShipment?.direction === "reverse"
+                    ? "Collected at:"
+                    : "Shipment Date:"}{" "}
                   <strong className="font-medium text-gray-700">
                     {formatDateTime12Hour(
                       selectedShipment?.shipped_at ||
                         selectedShipment?.shippedAt ||
-                        (selectedShipment?.direction === "reverse" ? selectedShipment?.returnWorkflow?.collectedAt : null),
-                      selectedShipment?.direction === "reverse" ? "Not collected" : "Not shipped",
+                        (selectedShipment?.direction === "reverse"
+                          ? selectedShipment?.returnWorkflow?.collectedAt
+                          : null),
+                      selectedShipment?.direction === "reverse"
+                        ? "Not Collected"
+                        : "Not Shipped",
                     )}
                   </strong>
                 </div>
                 <div className="sm:text-right">
                   {selectedShipment?.status === "delivered"
-                    ? selectedShipment?.direction === "reverse" ? "Returned to seller at" : "Delivered at"
+                    ? selectedShipment?.direction === "reverse"
+                      ? "Returned to Seller At"
+                      : "Delivered at"
                     : selectedShipment?.direction === "reverse"
-                      ? "Expected warehouse arrival"
-                      : "Expected customer delivery"}
+                      ? "Expected Warehouse Arrival"
+                      : "Expected Customer Delivery"}
                   :{" "}
                   <strong className="font-medium text-gray-700">
                     {formatDateTime12Hour(
@@ -1311,7 +1328,7 @@ const ShipmentTracking = () => {
                     </a>
                   ) : (
                     <strong className="font-medium text-gray-700">
-                      Not added
+                      Not Added
                     </strong>
                   )}
                 </div>
@@ -1329,7 +1346,16 @@ const ShipmentTracking = () => {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-semibold text-gray-900">
-                    {selectedShipment?.returnWorkflow?.sameVisitExchange ? "Doorstep exchange" : selectedShipment?.direction === "reverse" ? (selectedShipment?.returnWorkflow?.sellerResponsibilityCompletedAt ? "Return completed" : selectedShipment?.returnWorkflow?.collected ? "Return journey to seller / warehouse" : "Return pickup tracking") : "Seller delivery action"}
+                    {selectedShipment?.returnWorkflow?.sameVisitExchange
+                      ? "Doorstep Exchange"
+                      : selectedShipment?.direction === "reverse"
+                        ? selectedShipment?.returnWorkflow
+                            ?.sellerResponsibilityCompletedAt
+                          ? "Return Completed"
+                          : selectedShipment?.returnWorkflow?.collected
+                            ? "Return Journey to Seller / Warehouse"
+                            : "Return Pickup Tracking"
+                        : "Seller Delivery Action"}
                   </h3>
 
                   {/* <StatusBadge
@@ -1342,23 +1368,31 @@ const ShipmentTracking = () => {
                   {selectedShipment?.direction === "reverse"
                     ? selectedShipment?.returnWorkflow?.sameVisitExchange
                       ? "One visit covers replacement handover and old-item collection. Record inspection and confirm Exchange Completed in Returns. No separate return journey needs to be marked manually."
-                    : selectedShipment?.returnWorkflow?.sellerResponsibilityCompletedAt
-                      ? "Doorstep QC and collection are complete. No further shipment update is required. Onward transport is the seller’s responsibility; refund payment is handled separately."
-                    : selectedShipment?.returnWorkflow?.collected
-                      ? "Collection is already confirmed. Track this same parcel back to the seller or warehouse. A courier issue after handover must not reset collection or the customer’s refund eligibility."
-                      : "Confirm courier arrival and record doorstep inspection and collection in Returns."
+                      : selectedShipment?.returnWorkflow
+                            ?.sellerResponsibilityCompletedAt
+                        ? "Doorstep QC and collection are complete. No further shipment update is required. Onward transport is the seller’s responsibility; refund payment is handled separately."
+                        : selectedShipment?.returnWorkflow?.collected
+                          ? "Collection is already confirmed. Track this same parcel back to the seller or warehouse. A courier issue after handover must not reset collection or the customer’s refund eligibility."
+                          : "Confirm courier arrival and record doorstep inspection and collection in Returns."
                     : "Select the next valid shipment stage and provide the relevant details. Update time is recorded automatically."}
                 </p>
               </div>
             </div>
             <div className="space-y-4 p-4">
-              {selectedShipment?.returnWorkflow?.doorstepQcRequired && !selectedShipment.returnWorkflow.collected && (
-                <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                  {selectedShipment.direction === "reverse" && ["qc_failed", "qc_failure_upheld", "rejected", "closed"].includes(selectedShipment.returnWorkflow.returnStatus)
-                    ? "This item was not collected after doorstep QC. Shipment history is read-only; review the inspection in Returns. Do not record QC rejection as a courier failure."
-                    : "Doorstep QC and collection must be recorded in Returns before pickup progress or replacement delivery can be confirmed. Courier failures can still be recorded here."}
-                </div>
-              )}
+              {selectedShipment?.returnWorkflow?.doorstepQcRequired &&
+                !selectedShipment.returnWorkflow.collected && (
+                  <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                    {selectedShipment.direction === "reverse" &&
+                    [
+                      "qc_failed",
+                      "qc_failure_upheld",
+                      "rejected",
+                      "closed",
+                    ].includes(selectedShipment.returnWorkflow.returnStatus)
+                      ? "This item was not collected after doorstep QC. Shipment history is read-only; review the inspection in Returns. Do not record QC rejection as a courier failure."
+                      : "Doorstep QC and collection must be recorded in Returns before pickup progress or replacement delivery can be confirmed. Courier failures can still be recorded here."}
+                  </div>
+                )}
               {trackingActionOptions.length > 0 ? (
                 <div className="space-y-4">
                   {/* Next Shipment Status */}
@@ -1397,7 +1431,7 @@ const ShipmentTracking = () => {
                       {trackingAction.status !== "delivered" && (
                         <div className="sm:col-span-2">
                           <FormInput
-                            label="Checkpoint Location (optional)"
+                            label="Checkpoint Location (Optional)"
                             name="location"
                             type="textarea"
                             limitMessage="Checkpoint Location is limited to 200 characters"
@@ -1427,7 +1461,7 @@ const ShipmentTracking = () => {
                           label={
                             ["failed", "rto"].includes(trackingAction.status)
                               ? "Note"
-                              : "Note (optional)"
+                              : "Note (Optional)"
                           }
                           name="note"
                           limitMessage="Note is limited to 500 characters"
@@ -1601,7 +1635,7 @@ const ShipmentTracking = () => {
                         />
 
                         <FormInput
-                          label="Tracking URL (optional)"
+                          label="Tracking URL (Optional)"
                           name="trackingUrl"
                           type="url"
                           showLengthCount={false}
@@ -1637,7 +1671,7 @@ const ShipmentTracking = () => {
                       {trackingFormik.isSubmitting ? (
                         <>
                           <ButtonLoader />
-                          Updating shipment...
+                          Updating Shipment...
                         </>
                       ) : (
                         "Update Shipment Status"
@@ -1650,24 +1684,39 @@ const ShipmentTracking = () => {
                   {shipmentPaymentGateApplies ? (
                     <div>
                       <p className="font-semibold text-amber-800">
-                        {["refunded", "partially_refunded"].includes(selectedPaymentStatus)
-                          ? selectedPaymentStatus === "refunded" ? "Refunded" : "Partially Refunded"
+                        {["refunded", "partially_refunded"].includes(
+                          selectedPaymentStatus,
+                        )
+                          ? selectedPaymentStatus === "refunded"
+                            ? "Refunded"
+                            : "Partially Refunded"
                           : "Awaiting Payment"}
                       </p>
                       <p className="mt-1 text-xs leading-5 text-gray-500">
-                        {["refunded", "partially_refunded"].includes(selectedPaymentStatus)
+                        {["refunded", "partially_refunded"].includes(
+                          selectedPaymentStatus,
+                        )
                           ? "This payment has a refund recorded. Shipment processing remains restricted."
                           : "Shipment processing is locked until online payment is captured or COD is authorized."}
                       </p>
                     </div>
                   ) : selectedShipment?.returnWorkflow?.sameVisitExchange ? (
-                    <p className="leading-5 text-gray-600">{selectedShipment.returnWorkflow.exchangeCompletedAt || selectedShipment.returnWorkflow.returnStatus === "replaced"
-                      ? "Exchange completed. The old item was collected and the replacement handed over during the same visit. Onward transport is the seller’s responsibility."
-                      : "Manage this exchange in Returns: inspect both items and confirm collection and replacement handover together. No separate shipment update is needed here."}</p>
-                  ) : selectedShipment?.returnWorkflow?.doorstepQcRequired && !selectedShipment.returnWorkflow.collected ? (
-                    <p className="leading-5 text-gray-600">This parcel is booked but the item has not been collected. {selectedShipment.returnWorkflow.returnStatus === "qc_failed"
-                      ? "Doorstep QC failed; platform review is pending in Returns."
-                      : "Confirm courier arrival and record doorstep inspection in Returns before updating collection progress."}</p>
+                    <p className="leading-5 text-gray-600">
+                      {selectedShipment.returnWorkflow.exchangeCompletedAt ||
+                      selectedShipment.returnWorkflow.returnStatus ===
+                        "replaced"
+                        ? "Exchange completed. The old item was collected and the replacement handed over during the same visit. Onward transport is the seller’s responsibility."
+                        : "Manage this exchange in Returns: inspect both items and confirm collection and replacement handover together. No separate shipment update is needed here."}
+                    </p>
+                  ) : selectedShipment?.returnWorkflow?.doorstepQcRequired &&
+                    !selectedShipment.returnWorkflow.collected ? (
+                    <p className="leading-5 text-gray-600">
+                      This parcel is booked but the item has not been collected.{" "}
+                      {selectedShipment.returnWorkflow.returnStatus ===
+                      "qc_failed"
+                        ? "Doorstep QC failed; platform review is pending in Returns."
+                        : "Confirm courier arrival and record doorstep inspection in Returns before updating collection progress."}
+                    </p>
                   ) : (
                     <p className="leading-5 text-gray-600">
                       This shipment is{" "}
@@ -1689,7 +1738,7 @@ const ShipmentTracking = () => {
                   <MdLocationOn aria-hidden="true" size={18} />
                 </span>
                 <div className="font-semibold text-gray-900">
-                  Delivery address
+                  Delivery Address
                 </div>
               </div>
               {selectedShipment?.ship_to_snapshot ? (
@@ -1761,6 +1810,7 @@ const ShipmentTracking = () => {
                 </div>
               </div>
             </div>
+
             <div className="mt-4">
               {(selectedShipment?.trackingEvents || []).map((event) => (
                 <div
@@ -1768,10 +1818,19 @@ const ShipmentTracking = () => {
                   className="relative ml-2 border-l-2 border-blue-100 pb-5 pl-6 last:border-transparent last:pb-0"
                 >
                   <span className="absolute -left-[7px] top-1 h-3 w-3 rounded-full border-2 border-white bg-blue-500 ring-2 ring-blue-100" />
+
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="font-semibold text-gray-800">
-                      {trackingEventType(event) === "eta_updated" ? trackingEventLabel(event) : shipmentStatusLabel(selectedShipment || {}, event.status)}
+                      {trackingEventType(event) === "eta_updated"
+                        ? trackingEventLabel(event)
+                        : formatLabel(
+                            shipmentStatusLabel(
+                              selectedShipment || {},
+                              event.status,
+                            ),
+                          )}
                     </div>
+
                     <time className="text-xs text-gray-500">
                       {formatDateTime12Hour(
                         event.event_time,
@@ -1779,18 +1838,21 @@ const ShipmentTracking = () => {
                       )}
                     </time>
                   </div>
+
                   {event.location && (
                     <div className="mt-2 text-xs text-gray-600">
                       <span className="font-semibold">Location:</span>{" "}
                       {event.location}
                     </div>
                   )}
+
                   {event.note && (
                     <div className="mt-1 whitespace-pre-wrap text-xs text-gray-600">
                       <span className="font-semibold">Note:</span>{" "}
                       {formatLabel(event.note)}
                     </div>
                   )}
+
                   {trackingEventType(event) === "eta_updated" &&
                     trackingEventPayload(event).expectedDeliveryAt && (
                       <div className="mt-2 text-xs font-medium text-blue-700">
@@ -1803,6 +1865,7 @@ const ShipmentTracking = () => {
                     )}
                 </div>
               ))}
+
               {!selectedShipment?.trackingEvents?.length && (
                 <div className="rounded-xl bg-gray-50 px-4 py-6 text-center text-sm text-gray-500">
                   No tracking events found.
