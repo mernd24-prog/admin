@@ -1,3 +1,4 @@
+import { getStoredSpecialPrice } from "../../../../utils/productSpecialPrice";
 import React, {
   useCallback,
   useEffect,
@@ -94,15 +95,14 @@ const getRowFlags = (row) => {
   // Validate only when a value has been entered
   const hasError =
     !isEmpty &&
-    current !== null &&
-    (current < minimumSpecialPrice ||
+    (current === null || current < minimumSpecialPrice ||
       sellingPrice <= 0 ||
       current >= sellingPrice);
 
   const isZeroPrice = sellingPrice === 0;
 
   const isPending =
-    !isEmpty && current !== original && !hasError && !isZeroPrice;
+    current !== original && !hasError && !isZeroPrice;
 
   return {
     current,
@@ -157,10 +157,7 @@ const buildRowsFromProducts = (products = []) => {
           variant?.sku || `${productSku}-${variantIndex + 1}` || "";
         const variantTitle =
           variant?.title || variant?.name || `Variant ${variantIndex + 1}`;
-        const variantSpecialPrice =
-          variant?.salePrice !== undefined && variant?.salePrice !== null
-            ? variant.salePrice
-            : "";
+        const variantSpecialPrice = getStoredSpecialPrice(variant, product?.price);
         const variantPrice = variant?.price || 0;
         const variantMrp = variant?.mrp || 0;
         rows.push({
@@ -192,8 +189,8 @@ const buildRowsFromProducts = (products = []) => {
       variantTitle: "Default",
       mrp: product?.mrp || 0,
       sellingPrice: product?.price || 0,
-      originalSpecialPrice: product?.salePrice ?? "",
-      specialPrice: product?.salePrice ?? "",
+      originalSpecialPrice: getStoredSpecialPrice(product),
+      specialPrice: getStoredSpecialPrice(product),
       productStatus: product?.status || "",
       variantStatus: product?.status || "",
     });
