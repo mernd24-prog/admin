@@ -1406,6 +1406,21 @@ export const scheduleReturnValidationSchema = Yup.object({
         .max(100, "Tracking number must be at most 100 characters"),
     otherwise: () => optionalTextWithLength("Tracking number", 100),
   }),
+  pickupScheduledAt: Yup.string().when("mode", {
+    is: "reverse_pickup",
+    then: (schema) =>
+      schema
+        .required("Pickup date and time is required")
+        .test(
+          "not-in-past",
+          "Pickup date and time cannot be in the past",
+          (value) => {
+            if (!value) return false;
+            return new Date(value) >= new Date();
+          },
+        ),
+    otherwise: (schema) => schema.optional(),
+  }),
   note: returnNoteValidation(),
 });
 
