@@ -1650,11 +1650,14 @@ const ShipmentTracking = () => {
                   {shipmentPaymentGateApplies ? (
                     <div>
                       <p className="font-semibold text-amber-800">
-                        Awaiting Payment
+                        {["refunded", "partially_refunded"].includes(selectedPaymentStatus)
+                          ? selectedPaymentStatus === "refunded" ? "Refunded" : "Partially Refunded"
+                          : "Awaiting Payment"}
                       </p>
                       <p className="mt-1 text-xs leading-5 text-gray-500">
-                        Shipment processing is locked until online payment is
-                        captured or COD is authorized.
+                        {["refunded", "partially_refunded"].includes(selectedPaymentStatus)
+                          ? "This payment has a refund recorded. Shipment processing remains restricted."
+                          : "Shipment processing is locked until online payment is captured or COD is authorized."}
                       </p>
                     </div>
                   ) : selectedShipment?.returnWorkflow?.sameVisitExchange ? (

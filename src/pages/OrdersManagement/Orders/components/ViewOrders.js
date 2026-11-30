@@ -3760,7 +3760,15 @@ const OrderSummary = () => {
                             </button>
                           ) : (
                             <span className="rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-700">
-                              Awaiting Payment
+                              {orderPaymentStatus === "refunded"
+                                ? "Refunded"
+                                : orderPaymentStatus === "partially_refunded"
+                                  ? "Partially Refunded"
+                                  : orderPaymentStatus === "failed"
+                                    ? "Payment Failed"
+                                    : orderPaymentStatus === "cancelled"
+                                      ? "Payment Cancelled"
+                                      : "Awaiting Payment"}
                             </span>
                           )}
                           <span className="rounded-full bg-white px-2.5 py-1 text-xs font-medium text-[#202337] ring-1 ring-[#eadfbd]">
