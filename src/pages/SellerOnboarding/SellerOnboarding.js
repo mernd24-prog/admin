@@ -53,7 +53,13 @@ const POSTAL_CODE_REGEX = /^[1-9][0-9]{5}$/;
 const ADDRESS_LINE_REGEX = /^(?=.*\p{L})[\p{L}\p{N}][\p{L}\p{N} ,.'#()/\-]*$/u;
 const ADDRESS_LINE_2_REGEX = /^(?=.*\p{L})[\p{L}\p{N} ,.'#()/\-]+$/u;
 const ADDRESS_LINE_MAX_LENGTH = 120;
+const URL_MAX_LENGTH = 2048;
+const DESCRIPTION_MIN_LENGTH = 20;
+const DESCRIPTION_MAX_LENGTH = 2000;
+const CITY_MIN_LENGTH = 2;
+const CITY_MAX_LENGTH = 100;
 const PERSON_NAME_MAX_LENGTH = 30;
+const FULL_NAME_MAX_LENGTH = 120;
 const BUSINESS_NAME_MAX_LENGTH = 30;
 const BANK_NAME_MIN_LENGTH = 2;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -94,10 +100,14 @@ const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 const MIN_SELLER_AGE = 18;
 
 const ERROR_CLASS = "mt-1 text-xs text-red-600";
+const BUSINESS_FIELD_ERROR_CLASS =
+  "mt-[6px] mb-0 block text-xs leading-4 text-red-600";
 const STEP_ONE_INPUT_CLASS =
   "admin-input h-[46px] text-[14px] font-medium text-[#111827] placeholder:font-normal placeholder:text-[#9a96a6]";
 const DATE_FIELD_CLASS =
   "admin-input h-[46px] text-[14px] font-medium text-[#111827] placeholder:font-normal placeholder:text-[#9a96a6]";
+const ONBOARDING_FIELD_LABEL_CLASS =
+  "mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]";
 const STEP_ONE_REQUIRED = <span className="text-[var(--admin-danger)]">*</span>;
 const SECONDARY_BUTTON_CLASS =
   "admin-btn-secondary min-w-0 flex-[0.7] text-[14px] sm:w-auto sm:flex-none sm:min-w-[220px]";
@@ -151,6 +161,20 @@ const ONBOARDING_STEP_META = {
 const getOnboardingStepMeta = (step) =>
   ONBOARDING_STEP_META[step] || ONBOARDING_STEP_META[1];
 
+const CharacterLimitHint = ({ value, maxLength }) => {
+  const length = String(value || "").length;
+  return (
+    <div className="mt-[6px] flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs leading-4 text-[#6b7280]">
+      <span>
+        {length >= maxLength
+          ? `Maximum limit of ${maxLength} characters reached.`
+          : `Maximum ${maxLength} characters.`}
+      </span>
+      <span>{length} / {maxLength}</span>
+    </div>
+  );
+};
+
 const OnboardingSelect = ({
   name,
   label,
@@ -164,7 +188,7 @@ const OnboardingSelect = ({
   placeholder,
 }) => (
   <div>
-    <label className="mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]">
+    <label className={ONBOARDING_FIELD_LABEL_CLASS}>
       {label} {required && STEP_ONE_REQUIRED}
     </label>
     <div className="relative">
@@ -361,10 +385,10 @@ const ReviewImagePreviewModal = ({ document: documentData, onClose }) => {
       aria-label={`${documentData.label} preview`}
     >
       <div
-        className="relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl"
+        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-3">
           <h2 className="font-semibold text-[#082f91]">{documentData.label}</h2>
           <button
             type="button"
@@ -375,11 +399,14 @@ const ReviewImagePreviewModal = ({ document: documentData, onClose }) => {
             <X size={20} />
           </button>
         </div>
-        <div className="flex min-h-[240px] flex-1 items-center justify-center overflow-auto bg-slate-100 p-4">
+        <div className="flex max-h-[calc(100dvh-7rem)] items-center justify-center overflow-auto bg-slate-100 p-4"
+          tabIndex={0}
+          role="region"
+          aria-label="Scrollable document preview">
           <img
             src={documentData.url}
             alt={documentData.label}
-            className="max-h-[78vh] max-w-full object-contain"
+            className="block h-auto max-h-[calc(100dvh-7rem)] max-w-full object-contain"
           />
         </div>
       </div>
@@ -2607,7 +2634,7 @@ const SellerOnboarding = () => {
     if (name === "gstNumber") normalized = onlyAlphaNumericUpper(value, 15);
     if (name === "aadhaarNumber") normalized = onlyDigits(value, 12);
     if (name === "legalName") {
-      normalized = onlyNameCharacters(value, PERSON_NAME_MAX_LENGTH);
+      normalized = onlyNameCharacters(value, FULL_NAME_MAX_LENGTH);
     }
     setKycForm((prev) => ({ ...prev, [name]: normalized }));
     if (
@@ -2920,7 +2947,7 @@ const SellerOnboarding = () => {
     } else if (name === "businessWebsite") {
       nextValue = String(value || "")
         .replace(/\s/g, "")
-        .slice(0, 255);
+        .slice(0, URL_MAX_LENGTH);
     } else if (name === "gstNumber") {
       nextValue = onlyAlphaNumericUpper(value, 15);
     } else if (name === "udyogAadhaarNumber") {
@@ -2932,6 +2959,12 @@ const SellerOnboarding = () => {
       name === "businessAddressPostalCode"
     ) {
       nextValue = onlyDigits(value, 6);
+    }
+    if (name === "description") {
+      nextValue = value.slice(0, DESCRIPTION_MAX_LENGTH);
+    }
+    if (name === "businessAddressCity" || name === "pickupCity") {
+      nextValue = value.slice(0, CITY_MAX_LENGTH);
     }
     setProfileForm((prev) => {
       const nextForm = {
@@ -3069,8 +3102,8 @@ const SellerOnboarding = () => {
     const errors = {};
     const dateOfBirth = toDateInputValue(kycForm.dateOfBirth);
     if (!kycForm.legalName.trim()) errors.legalName = "Legal name is required";
-    else if (kycForm.legalName.trim().length > PERSON_NAME_MAX_LENGTH)
-      errors.legalName = `Full name cannot be more than ${PERSON_NAME_MAX_LENGTH} characters`;
+    else if (kycForm.legalName.trim().length > FULL_NAME_MAX_LENGTH)
+      errors.legalName = `Full name cannot be more than ${FULL_NAME_MAX_LENGTH} characters`;
     else if (!PERSON_NAME_REGEX.test(kycForm.legalName.trim()))
       errors.legalName =
         "Legal name can contain only letters, spaces, dot, apostrophe, or hyphen";
@@ -3413,6 +3446,11 @@ const SellerOnboarding = () => {
         "Legal business name can contain only letters and spaces";
     if (!profileForm.description.trim()) {
       errors.description = "Description is required";
+    } else if (
+      profileForm.description.trim().length < DESCRIPTION_MIN_LENGTH ||
+      profileForm.description.trim().length > DESCRIPTION_MAX_LENGTH
+    ) {
+      errors.description = `Description must be ${DESCRIPTION_MIN_LENGTH}–${DESCRIPTION_MAX_LENGTH} characters`;
     } else {
       const wordCount = profileForm.description.trim().split(/\s+/).length;
 
@@ -3443,7 +3481,9 @@ const SellerOnboarding = () => {
     )
       errors.udyogAadhaarNumber =
         "Udhyog Aadhaar number should start with UDYAM-";
-    if (
+    if (profileForm.businessWebsite.trim().length > URL_MAX_LENGTH)
+      errors.businessWebsite = `Website URL cannot exceed ${URL_MAX_LENGTH} characters`;
+    else if (
       profileForm.businessWebsite.trim() &&
       !URL_REGEX.test(profileForm.businessWebsite.trim())
     )
@@ -3466,6 +3506,11 @@ const SellerOnboarding = () => {
       errors.pickupCountry = "Pickup country is required";
     if (!profileForm.pickupCity.trim())
       errors.pickupCity = "Pickup city is required";
+    else if (
+      profileForm.pickupCity.trim().length < CITY_MIN_LENGTH ||
+      profileForm.pickupCity.trim().length > CITY_MAX_LENGTH
+    )
+      errors.pickupCity = `Pickup city must be ${CITY_MIN_LENGTH}–${CITY_MAX_LENGTH} characters`;
     if (!profileForm.pickupState.trim())
       errors.pickupState = "Pickup state is required";
     if (!profileForm.pickupPostalCode.trim())
@@ -3492,6 +3537,11 @@ const SellerOnboarding = () => {
       errors.businessAddressState = "Business state is required";
     if (!profileForm.businessAddressCity.trim())
       errors.businessAddressCity = "Business city is required";
+    else if (
+      profileForm.businessAddressCity.trim().length < CITY_MIN_LENGTH ||
+      profileForm.businessAddressCity.trim().length > CITY_MAX_LENGTH
+    )
+      errors.businessAddressCity = `Business city must be ${CITY_MIN_LENGTH}–${CITY_MAX_LENGTH} characters`;
     if (!profileForm.businessAddressPostalCode.trim()) {
       errors.businessAddressPostalCode = "Business postal code is required";
     } else if (
@@ -3935,29 +3985,40 @@ const SellerOnboarding = () => {
                 <div className="grid w-full grid-cols-1 gap-x-5 gap-y-6   md:grid-cols-2">
                   {/* Full Name */}
                   <div>
-                    <label className="text-[#484555] font-medium font-inter text-base">
-                      Full Name
+                    <label htmlFor="legalName" className="text-[#484555] font-medium font-inter text-base">
+                      Full Name <span className="text-red-500" aria-hidden="true">*</span>
                     </label>
                     <input
                       id="legalName"
+                      aria-required="true"
                       name="legalName"
                       placeholder="e.g. John Doe"
                       className={STEP_ONE_INPUT_CLASS}
                       value={kycForm.legalName}
                       onChange={onKycChange}
-                      maxLength={PERSON_NAME_MAX_LENGTH}
+                      maxLength={FULL_NAME_MAX_LENGTH}
+                      aria-describedby="legalName-count legalName-error"
+                      aria-invalid={Boolean(kycErrors.legalName)}
                       data-has-value={Boolean(kycForm.legalName)}
                     />
+                    <p
+                      id="legalName-count"
+                      className="mt-1 text-right text-xs text-[#6b7280]"
+                    >
+                      {kycForm.legalName.length} / {FULL_NAME_MAX_LENGTH} characters
+                    </p>
                     {kycErrors.legalName && (
-                      <p className={ERROR_CLASS}>{kycErrors.legalName}</p>
+                      <p id="legalName-error" className={ERROR_CLASS}>
+                        {kycErrors.legalName}
+                      </p>
                     )}
                   </div>
 
                   {/* Date of Birth */}
                   <div>
                     <div className="relative">
-                      <label className="text-[#484555] font-medium font-inter text-base">
-                        Date of Birth
+                      <label htmlFor="dateOfBirth" className="text-[#484555] font-medium font-inter text-base">
+                        Date of Birth <span className="text-red-500" aria-hidden="true">*</span>
                       </label>
                       <div
                         className={`${DATE_FIELD_CLASS} flex items-center justify-between gap-3 ${
@@ -3996,6 +4057,7 @@ const SellerOnboarding = () => {
                       <input
                         ref={dateOfBirthRef}
                         id="dateOfBirth"
+                      aria-required="true"
                         name="dateOfBirth"
                         type="date"
                         className="pointer-events-none absolute inset-0 h-[40px] w-full opacity-0"
@@ -4011,11 +4073,12 @@ const SellerOnboarding = () => {
                   </div>
 
                   <div>
-                    <label className="text-[#484555] font-medium font-inter text-base">
-                      Mobile Number
+                    <label htmlFor="mobileNumber" className="text-[#484555] font-medium font-inter text-base">
+                      Mobile Number <span className="text-red-500" aria-hidden="true">*</span>
                     </label>
                     <input
                       id="mobileNumber"
+                      aria-required="true"
                       name="mobileNumber"
                       type="tel"
                       className={`${STEP_ONE_INPUT_CLASS} bg-[#f5f1eb]`}
@@ -4030,11 +4093,12 @@ const SellerOnboarding = () => {
                   </div>
 
                   <div>
-                    <label className="text-[#484555] font-medium font-inter text-base">
-                      Email Address
+                    <label htmlFor="emailAddress" className="text-[#484555] font-medium font-inter text-base">
+                      Email Address <span className="text-red-500" aria-hidden="true">*</span>
                     </label>
                     <input
                       id="emailAddress"
+                      aria-required="true"
                       name="emailAddress"
                       type="email"
                       className={`${STEP_ONE_INPUT_CLASS} bg-[#f5f1eb]`}
@@ -4096,6 +4160,7 @@ const SellerOnboarding = () => {
                             : "Verify PAN"}
                       </button>
                     </div>
+                    <CharacterLimitHint value={kycForm.panNumber} maxLength={10} />
                     {kycErrors.panNumber && (
                       <p className={ERROR_CLASS}>{kycErrors.panNumber}</p>
                     )}
@@ -4153,6 +4218,7 @@ const SellerOnboarding = () => {
                               : "Verify OTP"}
                       </button>
                     </div>
+                    <CharacterLimitHint value={kycForm.aadhaarNumber} maxLength={12} />
                     {kycErrors.aadhaarNumber && (
                       <p className={ERROR_CLASS}>{kycErrors.aadhaarNumber}</p>
                     )}
@@ -4257,14 +4323,14 @@ const SellerOnboarding = () => {
                       required
                     />
                     {profileErrors.businessType && (
-                      <p className={ERROR_CLASS}>
+                      <p className={BUSINESS_FIELD_ERROR_CLASS}>
                         {profileErrors.businessType}
                       </p>
                     )}
                   </div>
 
                   <div>
-                    <label className="mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]">
+                    <label className={ONBOARDING_FIELD_LABEL_CLASS}>
                       Legal Business Name {STEP_ONE_REQUIRED}
                     </label>
                     <input
@@ -4276,15 +4342,16 @@ const SellerOnboarding = () => {
                       maxLength={BUSINESS_NAME_MAX_LENGTH}
                       required
                     />
+                    <CharacterLimitHint value={profileForm.businessName} maxLength={BUSINESS_NAME_MAX_LENGTH} />
                     {profileErrors.businessName && (
-                      <p className={ERROR_CLASS}>
+                      <p className={BUSINESS_FIELD_ERROR_CLASS}>
                         {profileErrors.businessName}
                       </p>
                     )}
                   </div>
 
                   <div className="md:col-span-2">
-                    <label className="mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]">
+                    <label className={ONBOARDING_FIELD_LABEL_CLASS}>
                       GST Number {STEP_ONE_REQUIRED}
                     </label>
                     <input
@@ -4303,13 +4370,14 @@ const SellerOnboarding = () => {
                           Example: {GST_EXAMPLE}
                         </p>
                       )}
+                    <CharacterLimitHint value={profileForm.gstNumber} maxLength={15} />
                     {profileErrors.gstNumber && (
-                      <p className={ERROR_CLASS}>{profileErrors.gstNumber}</p>
+                      <p className={BUSINESS_FIELD_ERROR_CLASS}>{profileErrors.gstNumber}</p>
                     )}
                   </div>
 
                   <div>
-                    <label className="mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]">
+                    <label className={ONBOARDING_FIELD_LABEL_CLASS}>
                       Business Official Email {STEP_ONE_REQUIRED}
                     </label>
                     <input
@@ -4326,8 +4394,9 @@ const SellerOnboarding = () => {
                       pattern="^[^\s@]+@[^\s@]+\.[^\s@]+$"
                       required
                     />
+                    <CharacterLimitHint value={profileForm.supportEmail} maxLength={180} />
                     {profileErrors.supportEmail ? (
-                      <p className={ERROR_CLASS}>
+                      <p className={BUSINESS_FIELD_ERROR_CLASS}>
                         {profileErrors.supportEmail}
                       </p>
                     ) : (
@@ -4340,7 +4409,7 @@ const SellerOnboarding = () => {
                   </div>
 
                   <div>
-                    <label className="mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]">
+                    <label className={ONBOARDING_FIELD_LABEL_CLASS}>
                       Business Phone Number {STEP_ONE_REQUIRED}
                     </label>
                     <input
@@ -4354,15 +4423,16 @@ const SellerOnboarding = () => {
                       maxLength={10}
                       required
                     />
+                    <CharacterLimitHint value={profileForm.supportPhone} maxLength={10} />
                     {profileErrors.supportPhone && (
-                      <p className={ERROR_CLASS}>
+                      <p className={BUSINESS_FIELD_ERROR_CLASS}>
                         {profileErrors.supportPhone}
                       </p>
                     )}
                   </div>
 
                   <div>
-                    <label className="mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]">
+                    <label className={ONBOARDING_FIELD_LABEL_CLASS}>
                       Udhyog Aadhaar Number (Optional)
                     </label>
                     <input
@@ -4371,49 +4441,68 @@ const SellerOnboarding = () => {
                       className={STEP_ONE_INPUT_CLASS}
                       value={profileForm.udyogAadhaarNumber}
                       onChange={onProfileChange}
-                      maxLength={32}
+                      maxLength={19}
                     />
+                    <CharacterLimitHint value={profileForm.udyogAadhaarNumber} maxLength={19} />
                     {profileErrors.udyogAadhaarNumber && (
-                      <p className={ERROR_CLASS}>
+                      <p className={BUSINESS_FIELD_ERROR_CLASS}>
                         {profileErrors.udyogAadhaarNumber}
                       </p>
                     )}
                   </div>
 
                   <div>
-                    <label className="mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]">
+                    <label className={ONBOARDING_FIELD_LABEL_CLASS}>
                       Business Website (Optional)
                     </label>
                     <input
                       name="businessWebsite"
+                      maxLength={URL_MAX_LENGTH}
                       placeholder="https://example.com"
                       className={STEP_ONE_INPUT_CLASS}
                       value={profileForm.businessWebsite}
                       onChange={onProfileChange}
                     />
+                    <CharacterLimitHint value={profileForm.businessWebsite} maxLength={URL_MAX_LENGTH} />
                     {profileErrors.businessWebsite && (
-                      <p className={ERROR_CLASS}>
+                      <p className={BUSINESS_FIELD_ERROR_CLASS}>
                         {profileErrors.businessWebsite}
                       </p>
                     )}
                   </div>
 
                   <div className="md:col-span-2">
-                    <label className="mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]">
+                    <label className={ONBOARDING_FIELD_LABEL_CLASS}>
                       Description {STEP_ONE_REQUIRED}
                     </label>
                     <textarea
                       ref={descriptionRef}
                       data-onboarding-field="description"
                       name="description"
+                      minLength={DESCRIPTION_MIN_LENGTH}
+                      maxLength={DESCRIPTION_MAX_LENGTH}
+                      aria-describedby="description-count"
                       placeholder="Business Description"
-                      className={`${STEP_ONE_INPUT_CLASS} mt-2 !h-auto !min-h-[96px] resize-y !pt-4 !pb-3 leading-5`}
+                      className={`${STEP_ONE_INPUT_CLASS} block !h-auto !min-h-[96px] resize-y !pt-4 !pb-3 leading-5`}
                       value={profileForm.description}
                       onChange={onProfileChange}
                       required
                     />
+                    <div
+                      id="description-count"
+                      className="mt-[6px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-4 text-[#6b7280]"
+                    >
+                      <span>
+                        {(profileForm.description || "").length >= DESCRIPTION_MAX_LENGTH
+                          ? `Maximum limit of ${DESCRIPTION_MAX_LENGTH} characters reached.`
+                          : `Use ${DESCRIPTION_MIN_LENGTH}–${DESCRIPTION_MAX_LENGTH} characters and at least 5 words.`}
+                      </span>
+                      <span>
+                        {(profileForm.description || "").length} / {DESCRIPTION_MAX_LENGTH}
+                      </span>
+                    </div>
                     {profileErrors.description && (
-                      <p className={ERROR_CLASS}>{profileErrors.description}</p>
+                      <p className={BUSINESS_FIELD_ERROR_CLASS}>{profileErrors.description}</p>
                     )}
                   </div>
 
@@ -4468,6 +4557,7 @@ const SellerOnboarding = () => {
                       Business Address Line 1 {STEP_ONE_REQUIRED}
                     </label>
                     <input
+                      aria-describedby="businessAddressLine1-count"
                       name="businessAddressLine1"
                       placeholder="Business Address Line 1"
                       className={STEP_ONE_INPUT_CLASS}
@@ -4476,6 +4566,19 @@ const SellerOnboarding = () => {
                       maxLength={ADDRESS_LINE_MAX_LENGTH}
                       required
                     />
+                    <div
+                      id="businessAddressLine1-count"
+                      className="mt-[6px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-4 text-[#6b7280]"
+                    >
+                      <span>
+                        {(profileForm.businessAddressLine1 || "").length >= ADDRESS_LINE_MAX_LENGTH
+                          ? `Maximum limit of ${ADDRESS_LINE_MAX_LENGTH} characters reached.`
+                          : `Maximum ${ADDRESS_LINE_MAX_LENGTH} characters.`}
+                      </span>
+                      <span>
+                        {(profileForm.businessAddressLine1 || "").length} / {ADDRESS_LINE_MAX_LENGTH}
+                      </span>
+                    </div>
                     {profileErrors.businessAddressLine1 && (
                       <p className={ERROR_CLASS}>
                         {profileErrors.businessAddressLine1}
@@ -4488,6 +4591,7 @@ const SellerOnboarding = () => {
                       Business Address Line 2
                     </label>
                     <input
+                      aria-describedby="businessAddressLine2-count"
                       name="businessAddressLine2"
                       placeholder="Business Address Line 2"
                       className={STEP_ONE_INPUT_CLASS}
@@ -4495,6 +4599,19 @@ const SellerOnboarding = () => {
                       onChange={onProfileChange}
                       maxLength={ADDRESS_LINE_MAX_LENGTH}
                     />
+                    <div
+                      id="businessAddressLine2-count"
+                      className="mt-[6px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-4 text-[#6b7280]"
+                    >
+                      <span>
+                        {(profileForm.businessAddressLine2 || "").length >= ADDRESS_LINE_MAX_LENGTH
+                          ? `Maximum limit of ${ADDRESS_LINE_MAX_LENGTH} characters reached.`
+                          : `Maximum ${ADDRESS_LINE_MAX_LENGTH} characters.`}
+                      </span>
+                      <span>
+                        {(profileForm.businessAddressLine2 || "").length} / {ADDRESS_LINE_MAX_LENGTH}
+                      </span>
+                    </div>
                     {profileErrors.businessAddressLine2 && (
                       <p className={ERROR_CLASS}>
                         {profileErrors.businessAddressLine2}
@@ -4555,6 +4672,9 @@ const SellerOnboarding = () => {
                       Business City {STEP_ONE_REQUIRED}
                     </label>
                     <input
+                      aria-describedby="businessAddressCity-count"
+                      minLength={CITY_MIN_LENGTH}
+                      maxLength={CITY_MAX_LENGTH}
                       name="businessAddressCity"
                       placeholder="Business City"
                       className={STEP_ONE_INPUT_CLASS}
@@ -4562,6 +4682,19 @@ const SellerOnboarding = () => {
                       onChange={onProfileChange}
                       required
                     />
+                    <div
+                      id="businessAddressCity-count"
+                      className="mt-[6px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-4 text-[#6b7280]"
+                    >
+                      <span>
+                        {(profileForm.businessAddressCity || "").length >= CITY_MAX_LENGTH
+                          ? `Maximum limit of ${CITY_MAX_LENGTH} characters reached.`
+                          : `Use ${CITY_MIN_LENGTH}–${CITY_MAX_LENGTH} characters.`}
+                      </span>
+                      <span>
+                        {(profileForm.businessAddressCity || "").length} / {CITY_MAX_LENGTH}
+                      </span>
+                    </div>
                     {profileErrors.businessAddressCity && (
                       <p className={ERROR_CLASS}>
                         {profileErrors.businessAddressCity}
@@ -4585,6 +4718,7 @@ const SellerOnboarding = () => {
                       title="Enter a valid 6-digit Indian PIN code"
                       required
                     />
+                    <CharacterLimitHint value={profileForm.businessAddressPostalCode} maxLength={6} />
                     {profileErrors.businessAddressPostalCode && (
                       <p className={ERROR_CLASS}>
                         {profileErrors.businessAddressPostalCode}
@@ -4599,6 +4733,7 @@ const SellerOnboarding = () => {
                       Pickup Address Line 1 {STEP_ONE_REQUIRED}
                     </label>
                     <input
+                      aria-describedby="pickupLine1-count"
                       name="pickupLine1"
                       placeholder="Pickup Address Line 1"
                       className={STEP_ONE_INPUT_CLASS}
@@ -4607,6 +4742,19 @@ const SellerOnboarding = () => {
                       maxLength={ADDRESS_LINE_MAX_LENGTH}
                       required
                     />
+                    <div
+                      id="pickupLine1-count"
+                      className="mt-[6px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-4 text-[#6b7280]"
+                    >
+                      <span>
+                        {(profileForm.pickupLine1 || "").length >= ADDRESS_LINE_MAX_LENGTH
+                          ? `Maximum limit of ${ADDRESS_LINE_MAX_LENGTH} characters reached.`
+                          : `Maximum ${ADDRESS_LINE_MAX_LENGTH} characters.`}
+                      </span>
+                      <span>
+                        {(profileForm.pickupLine1 || "").length} / {ADDRESS_LINE_MAX_LENGTH}
+                      </span>
+                    </div>
                     {profileErrors.pickupLine1 && (
                       <p className={ERROR_CLASS}>{profileErrors.pickupLine1}</p>
                     )}
@@ -4617,6 +4765,7 @@ const SellerOnboarding = () => {
                       Pickup Address Line 2
                     </label>
                     <input
+                      aria-describedby="pickupLine2-count"
                       name="pickupLine2"
                       placeholder="Pickup Address Line 2"
                       className={STEP_ONE_INPUT_CLASS}
@@ -4624,6 +4773,19 @@ const SellerOnboarding = () => {
                       onChange={onProfileChange}
                       maxLength={ADDRESS_LINE_MAX_LENGTH}
                     />
+                    <div
+                      id="pickupLine2-count"
+                      className="mt-[6px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-4 text-[#6b7280]"
+                    >
+                      <span>
+                        {(profileForm.pickupLine2 || "").length >= ADDRESS_LINE_MAX_LENGTH
+                          ? `Maximum limit of ${ADDRESS_LINE_MAX_LENGTH} characters reached.`
+                          : `Maximum ${ADDRESS_LINE_MAX_LENGTH} characters.`}
+                      </span>
+                      <span>
+                        {(profileForm.pickupLine2 || "").length} / {ADDRESS_LINE_MAX_LENGTH}
+                      </span>
+                    </div>
                     {profileErrors.pickupLine2 && (
                       <p className={ERROR_CLASS}>{profileErrors.pickupLine2}</p>
                     )}
@@ -4677,6 +4839,9 @@ const SellerOnboarding = () => {
                       Pickup City {STEP_ONE_REQUIRED}
                     </label>
                     <input
+                      aria-describedby="pickupCity-count"
+                      minLength={CITY_MIN_LENGTH}
+                      maxLength={CITY_MAX_LENGTH}
                       name="pickupCity"
                       placeholder="Pickup City"
                       className={STEP_ONE_INPUT_CLASS}
@@ -4684,6 +4849,19 @@ const SellerOnboarding = () => {
                       onChange={onProfileChange}
                       required
                     />
+                    <div
+                      id="pickupCity-count"
+                      className="mt-[6px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-4 text-[#6b7280]"
+                    >
+                      <span>
+                        {(profileForm.pickupCity || "").length >= CITY_MAX_LENGTH
+                          ? `Maximum limit of ${CITY_MAX_LENGTH} characters reached.`
+                          : `Use ${CITY_MIN_LENGTH}–${CITY_MAX_LENGTH} characters.`}
+                      </span>
+                      <span>
+                        {(profileForm.pickupCity || "").length} / {CITY_MAX_LENGTH}
+                      </span>
+                    </div>
                     {profileErrors.pickupCity && (
                       <p className={ERROR_CLASS}>{profileErrors.pickupCity}</p>
                     )}
@@ -4705,6 +4883,7 @@ const SellerOnboarding = () => {
                       title="Enter a valid 6-digit Indian PIN code"
                       required
                     />
+                    <CharacterLimitHint value={profileForm.pickupPostalCode} maxLength={6} />
                     {profileErrors.pickupPostalCode && (
                       <p className={ERROR_CLASS}>
                         {profileErrors.pickupPostalCode}
@@ -4775,6 +4954,7 @@ const SellerOnboarding = () => {
                       onChange={onBankChange}
                       maxLength={PERSON_NAME_MAX_LENGTH}
                     />
+                    <CharacterLimitHint value={bankForm.accountHolderName} maxLength={PERSON_NAME_MAX_LENGTH} />
                     {profileErrors.accountHolderName && (
                       <p className={ERROR_CLASS}>
                         {profileErrors.accountHolderName}
@@ -4792,7 +4972,9 @@ const SellerOnboarding = () => {
                       value={bankForm.bankName}
                       onChange={onBankChange}
                       minLength={BANK_NAME_MIN_LENGTH}
+                      maxLength={120}
                     />
+                    <CharacterLimitHint value={bankForm.bankName} maxLength={120} />
                     {profileErrors.bankName && (
                       <p className={ERROR_CLASS}>{profileErrors.bankName}</p>
                     )}
@@ -4807,7 +4989,9 @@ const SellerOnboarding = () => {
                       className={STEP_ONE_INPUT_CLASS}
                       value={bankForm.accountNumber}
                       onChange={onBankChange}
+                      maxLength={18}
                     />
+                    <CharacterLimitHint value={bankForm.accountNumber} maxLength={18} />
                     {profileErrors.accountNumber && (
                       <p className={ERROR_CLASS}>
                         {profileErrors.accountNumber}
@@ -4826,6 +5010,7 @@ const SellerOnboarding = () => {
                       onChange={onBankChange}
                       maxLength={11}
                     />
+                    <CharacterLimitHint value={bankForm.ifscCode} maxLength={11} />
                     {profileErrors.ifscCode && (
                       <p className={ERROR_CLASS}>{profileErrors.ifscCode}</p>
                     )}
@@ -4840,7 +5025,9 @@ const SellerOnboarding = () => {
                       className={STEP_ONE_INPUT_CLASS}
                       value={bankForm.branchName}
                       onChange={onBankChange}
+                      maxLength={120}
                     />
+                    <CharacterLimitHint value={bankForm.branchName} maxLength={120} />
                     {profileErrors.branchName && (
                       <p className={ERROR_CLASS}>{profileErrors.branchName}</p>
                     )}
@@ -5042,18 +5229,6 @@ const SellerOnboarding = () => {
                       ]
                         .filter(Boolean)
                         .join(", ")}
-                    />
-                    <ReviewFileInput
-                      label="PAN Card Softcopy"
-                      value={
-                        kycForm.panDocumentFile?.name ||
-                        getFileNameFromUrl(documentUrls.panDocumentUrl, "-")
-                      }
-                      previewUrl={documentUrls.panDocumentUrl}
-                      onPreview={() => setReviewImagePreview({
-                        label: "PAN Card Softcopy",
-                        url: documentUrls.panDocumentUrl,
-                      })}
                     />
                     <ReviewFileInput
                       label="GST Certificate Softcopy"

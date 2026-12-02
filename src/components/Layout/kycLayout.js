@@ -122,6 +122,7 @@ const getOnboardingConversation = (issue) => {
 const OnboardingSupportModal = ({
   open,
   message,
+  messageError,
   submitting,
   onChange,
   onClose,
@@ -232,6 +233,8 @@ const OnboardingSupportModal = ({
           Describe Your Issue <span className="text-red-500">*</span>
           <textarea
             className="mt-2 min-h-[150px] w-full resize-y rounded-md border border-[#E6E6E6] px-3 py-2 text-sm outline-none transition focus:border-[#082f91] focus:ring-2 focus:ring-[#082f91]/10"
+            aria-invalid={Boolean(messageError)}
+            aria-describedby={messageError ? "support-message-error" : undefined}
             value={message}
             onChange={(event) => onChange(event.target.value)}
             maxLength={5000}
@@ -239,6 +242,11 @@ const OnboardingSupportModal = ({
             autoFocus
           />
         </label>
+        {messageError && (
+          <p id="support-message-error" role="alert" className="mt-1 text-xs text-red-600">
+            {messageError}
+          </p>
+        )}
         <p className="mt-2 flex items-start gap-2 text-xs leading-5 text-[#71809b]">
           <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
           Please don’t include passwords or sensitive banking details.
@@ -329,6 +337,7 @@ const KYCStatusLayout = ({
 
   const [supportOpen, setSupportOpen] = useState(false);
   const [supportMessage, setSupportMessage] = useState("");
+  const [supportMessageError, setSupportMessageError] = useState("");
   const [supportSubmitting, setSupportSubmitting] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
@@ -402,6 +411,7 @@ const KYCStatusLayout = ({
 
     setSupportOpen(false);
     setSupportMessage("");
+    setSupportMessageError("");
   };
 
   // Existing logout logic remains unchanged
@@ -432,10 +442,16 @@ const KYCStatusLayout = ({
   const submitOnboardingSupport = async (event) => {
     event.preventDefault();
 
+    setSupportMessageError("");
     const message = supportMessage.trim();
 
+    if (!message) {
+      setSupportMessageError("Please describe your issue.");
+      return;
+    }
+
     if (message.length < 10) {
-      toast.error("Message must be at least 10 characters.");
+      setSupportMessageError("Message must be at least 10 characters.");
       return;
     }
 
@@ -444,7 +460,7 @@ const KYCStatusLayout = ({
       localStorage.getItem("sellerOnboardingToken");
 
     if (!token) {
-      toast.error("Please login again to submit support request.");
+      setSupportMessageError("Please login again to submit support request.");
       return;
     }
 
@@ -472,8 +488,9 @@ const KYCStatusLayout = ({
       toast.success("Support request submitted");
       setSupportOpen(false);
       setSupportMessage("");
+    setSupportMessageError("");
     } catch (requestError) {
-      toast.error(requestError?.message || "Failed to submit support request");
+      setSupportMessageError(requestError?.message || "Failed to submit support request");
     } finally {
       setSupportSubmitting(false);
     }
@@ -546,8 +563,12 @@ const KYCStatusLayout = ({
       <OnboardingSupportModal
         open={supportOpen}
         message={supportMessage}
+        messageError={supportMessageError}
         submitting={supportSubmitting}
-        onChange={setSupportMessage}
+        onChange={(value) => {
+          setSupportMessage(value);
+          setSupportMessageError("");
+        }}
         onClose={closeSupportModal}
         onSubmit={submitOnboardingSupport}
       />
