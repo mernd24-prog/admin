@@ -950,7 +950,7 @@ const ShipmentTracking = () => {
 
                 {row.return_id && (
                   <div className="mt-0.5 text-[#252238]">
-                    Return #{String(row.return_id).slice(-8)}
+                    Return #{row.returnNumber || row.returnWorkflow?.returnNumber || `RET-${String(row.return_id).toUpperCase()}`}
                   </div>
                 )}
               </div>
@@ -1135,7 +1135,7 @@ const ShipmentTracking = () => {
         onPageChange={list.setPage}
         onPageSizeChange={list.setPageSize}
         onSearch={list.setSearch}
-        searchPlaceholder="Search shipment, tracking number, courier, or order..."
+        searchPlaceholder="Search shipment, tracking number, courier, order or return number..."
         onSort={list.setSort}
         sortKey={list.sortKey}
         sortDir={list.sortDir}

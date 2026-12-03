@@ -4,7 +4,7 @@ const CHECKLIST_LABELS = {
   profileCompleted: "Profile Completed",
   kycSubmitted: "KYC Submitted",
   gstVerified: "GST / KYC Verified",
-  bankLinked: "Bank Account Linked",
+  bankLinked: "Bank Account Verified",
   firstProductPublished: "First Product Published",
 };
 
@@ -12,7 +12,7 @@ const CHECKLIST_DESCRIPTIONS = {
   profileCompleted: "Display name, legal name, support email and phone are set",
   kycSubmitted: "PAN and KYC documents have been submitted",
   gstVerified: "KYC has been verified by admin (GST/PAN verified)",
-  bankLinked: "Bank account holder name, number, IFSC, and bank name are set",
+  bankLinked: "The current bank account has passed bank verification",
   firstProductPublished: "At least one product is live on the storefront",
 };
 

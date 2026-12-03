@@ -840,6 +840,14 @@ const PayoutOpsQueue = () => {
 
       if (replacementPayoutId) return items;
 
+      const existingAttempt = metadataOf(row)?.razorpayX?.idempotencyKey;
+      if (existingAttempt && !["completed", "cancelled"].includes(status) && !isSafeRazorpayXRetry(row)) {
+        items.push({ label: providerPayoutExists ? "Sync transfer status" : "Resume existing transfer",
+          icon: <MdSync aria-hidden="true" size={16} className="text-blue-600" />,
+          disabled: loading, onClick: () => handleSyncRazorpayX(row) });
+        return items;
+      }
+
       if (status === "pending") {
         items.push({
           label: pendingActionLabel,

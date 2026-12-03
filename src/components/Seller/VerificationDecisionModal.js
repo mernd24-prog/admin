@@ -21,6 +21,7 @@ const VerificationDecisionModal = ({
   onClose,
   onSubmit,
   title = "Verification Decision",
+  description = "",
   decisionLabel = "Decision",
   options = [],
   defaultDecision = "",
@@ -31,10 +32,15 @@ const VerificationDecisionModal = ({
   noteLabel = "Note",
   notePlaceholder = "Add a note...",
   noteRequired = false,
+  referenceLabel = "",
+  referencePlaceholder = "",
+  referenceOptions = {},
+  rejectionValues = [],
 }) => {
   const [decision, setDecision] = useState(defaultDecision);
   const [rejectionReason, setRejectionReason] = useState("");
   const [note, setNote] = useState("");
+  const [reference, setReference] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -43,14 +49,22 @@ const VerificationDecisionModal = ({
       setDecision(defaultDecision);
       setRejectionReason("");
       setNote("");
+      setReference("");
       setError("");
     }
   }, [isOpen, defaultDecision]);
 
-  const needsReason = !showNoteField && decision === rejectionValue;
+  const needsReason = !showNoteField && (decision === rejectionValue || rejectionValues.includes(decision));
+  const referenceConfig = referenceOptions[decision];
+  const currentReferenceLabel = referenceConfig?.label ?? referenceLabel;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (referenceConfig?.required && !reference.trim()) {
+      setError(`${currentReferenceLabel} is required`);
+      return;
+    }
 
     if (showNoteField) {
       if (noteRequired && !note.trim()) {
@@ -60,7 +74,7 @@ const VerificationDecisionModal = ({
       setError("");
       setLoading(true);
       try {
-        await onSubmit(decision, note.trim());
+        await onSubmit(decision, note.trim(), reference.trim());
         onClose();
       } catch (err) {
         setError(err?.message || "Something went wrong");
@@ -71,7 +85,7 @@ const VerificationDecisionModal = ({
     }
 
     if (needsReason && !rejectionReason.trim()) {
-      setError("Rejection reason is required");
+      setError(`${rejectionLabel} is required`);
       return;
     }
 
@@ -81,6 +95,7 @@ const VerificationDecisionModal = ({
       await onSubmit(
         decision,
         showNoteField ? note.trim() : needsReason ? rejectionReason.trim() : null,
+        reference.trim(),
       );
       onClose();
     } catch (err) {
@@ -98,6 +113,12 @@ const VerificationDecisionModal = ({
       isButtonView={false}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        {description && <p className="text-sm text-gray-600">{description}</p>}
+        {currentReferenceLabel && <div className="space-y-1">
+          <label htmlFor="verification-provider-reference" className="block text-sm font-medium text-gray-700">{currentReferenceLabel}</label>
+          <input id="verification-provider-reference" className="admin-input" value={reference} placeholder={referenceConfig?.placeholder ?? referencePlaceholder}
+            onChange={(event) => setReference(event.target.value)} autoComplete="off" />
+        </div>}
         {!showNoteField && (
           <div className="space-y-1">
             <label className="block text-sm font-medium text-gray-700">
@@ -108,6 +129,7 @@ const VerificationDecisionModal = ({
               value={decision}
               onChange={(e) => {
                 setDecision(e.target.value);
+                setReference("");
                 setError("");
               }}
             >
@@ -128,7 +150,7 @@ const VerificationDecisionModal = ({
             <textarea
               className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--admin-blue)] resize-none"
               rows={3}
-              placeholder="Provide a clear reason for rejection..."
+              placeholder="Explain this decision..."
               value={rejectionReason}
               onChange={(e) => {
                 setRejectionReason(e.target.value);

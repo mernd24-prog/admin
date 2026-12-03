@@ -34,6 +34,7 @@ import {
 import FormSection from "../../../components/Atoms/FormSection/FormSection";
 import { MdCheckCircle, MdVisibility, MdCancel } from "react-icons/md";
 import { exportToExcelWorkbook } from "../../../_helpers/exportToCsv";
+import VerificationDecisionModal from "../../../components/Seller/VerificationDecisionModal";
 import {
   approvePaymentValidationSchema,
   rejectPaymentValidationSchema,
@@ -72,6 +73,7 @@ const unwrapList = (payload = {}) => {
 const display = (value = "") => String(value || "N/A").replace(/_/g, " ");
 
 const FILTER_FIELDS = [
+  { key: "reviewRequired", type: "select", label: "Finance review", options: [{ value: "true", label: "Needs review / refund" }] },
   // { key: "orderId", type: "text", label: "Order #", width: "w-48" },
   // {
   //   key: "buyerId",
@@ -136,6 +138,7 @@ const Payments = () => {
   const [error, setError] = useState("");
   const [detailPayment, setDetailPayment] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [captureRefund, setCaptureRefund] = useState(null);
 
   const [decision, setDecision] = useState({
     open: false,
@@ -285,7 +288,7 @@ const Payments = () => {
         key: "status",
         label: "Status",
         sortable: false,
-        render: (value) => <StatusBadge status={display(value)} dot />,
+        render: (value, row) => <><StatusBadge status={display(value)} dot />{row.metadata?.captureReview && row.metadata.captureReview.status !== "resolved" && <StatusBadge status="on_hold" label="Payment review required" />}</>,
       },
       {
         key: "amount",
@@ -501,6 +504,19 @@ const Payments = () => {
         isButtonView={false}
       >
         <div className="space-y-5" aria-busy={detailLoading}>
+          {Object.values(detailPayment?.metadata?.captureReviews || {}).map((review) => (
+            <FormSection key={review.providerPaymentId} title={review.type === "duplicate_capture" ? "Duplicate capture" : "Payment received after order closure"}
+              description="Review the provider receipt and refund this extra or late payment without fulfilling the order.">
+              <p className="text-sm">{review.providerPaymentId} · {review.currency} {formatIndianNumber(review.amount)}</p>
+              <StatusBadge status={review.status === "resolved" ? "completed" : "on_hold"} label={display(review.status)} />
+              {review.providerRefundId && <p className="mt-2 text-sm">Refund: {review.providerRefundId}</p>}
+              {review.status !== "resolved" && <PermissionGuard module="payments" action={ACTIONS.APPROVE}>
+                <button type="button" className="admin-btn-secondary mt-3" onClick={() => setCaptureRefund({ paymentId: detailPayment.id, providerPaymentId: review.providerPaymentId })}>
+                  {review.providerRefundId ? "Sync exception refund" : review.refundSubmissionStarted ? "Resume exception refund" : "Refund exception payment"}
+                </button>
+              </PermissionGuard>}
+            </FormSection>
+          ))}
           <FormSection
             title="Payment Overview"
             description="Basic information about this payment."
@@ -723,6 +739,15 @@ const Payments = () => {
           </FormSection>
         </div>
       </DefaultModal>
+      <VerificationDecisionModal isOpen={Boolean(captureRefund)} onClose={() => setCaptureRefund(null)}
+        title="Refund extra or late payment" decisionLabel="Confirm action"
+        defaultDecision="refund" options={[{ value: "refund", label: "Refund or synchronize this captured payment" }]}
+        submitText="Confirm refund / sync" onSubmit={async () => {
+          await axiosProvider.post(`/payments/admin/${captureRefund.paymentId}/capture-refund`, { providerPaymentId: captureRefund.providerPaymentId });
+          await openDetail({ id: captureRefund.paymentId });
+          await fetchPayments();
+          toast.success("Exception refund updated");
+        }} />
     </div>
   );
 };

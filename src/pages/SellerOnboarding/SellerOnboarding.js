@@ -24,6 +24,8 @@ import {
   updateSellerOnboardingProfile,
   verifySellerAadhaarOtp,
   verifySellerPan,
+  verifySellerBank,
+  fetchSellerBankVerification,
 } from "../../Redux/seller-slice";
 import { getSellerStatusRoute } from "../../components/Seller/sellerVerificationStatus";
 import { useKYC } from "../../context/KycContext";
@@ -38,12 +40,20 @@ const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]{3}$/;
 const GST_EXAMPLE = "27ABCDE1234F1Z2";
 const AADHAAR_REGEX = /^(?!([0-9])\1{11}$)[0-9]{12}$/;
+// Temporarily paused alongside ENABLE_SELLER_AADHAAR_OTP_FLOW in the backend.
+const AADHAAR_OTP_UI_ENABLED = false;
 const maskIdentityForReview = (value = "") => {
   const normalized = String(value || "").trim();
   return normalized ? `********${normalized.slice(-4)}` : "-";
 };
+const BANK_HOLDER_NAME_REGEX = /^[A-Za-z0-9][A-Za-z0-9 .,&'()/-]{1,179}$/;
 const BANK_ACCOUNT_REGEX = /^[0-9]{9,18}$/;
 const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+const canCheckBankDestination = ({ accountHolderName, accountNumber, ifscCode }) =>
+  Boolean(accountHolderName?.trim()) &&
+  BANK_ACCOUNT_REGEX.test(accountNumber?.trim() || "") &&
+  !/^0+$/.test(accountNumber?.trim() || "") &&
+  IFSC_REGEX.test(ifscCode?.trim().toUpperCase() || "");
 const PERSON_NAME_REGEX = /^[A-Za-z][A-Za-z .'-]{1,119}$/;
 const BANK_NAME_REGEX = /^[A-Za-z][A-Za-z .&'-]{1,119}$/;
 const BRANCH_NAME_REGEX = /^[A-Za-z0-9][A-Za-z0-9 .,&'/-]{1,119}$/;
@@ -551,7 +561,7 @@ const getSellerOnboardingDraftKey = (token) =>
   `${SELLER_ONBOARDING_DRAFT_KEY}:${token || "guest"}`;
 
 const getOrganizationId = (organization = {}) =>
-  organization.id || organization.organizationId || "";
+  organization?.id || organization?.organizationId || "";
 
 const parseDocumentMap = (value = {}) => {
   if (!value) return {};
@@ -1281,7 +1291,31 @@ const SellerOnboarding = () => {
     bankName: "",
     branchName: "",
   });
+  const [accountNumberConfirmation, setAccountNumberConfirmation] = useState("");
+  const [bankVerification, setBankVerification] = useState({ status: "not_submitted" });
+  const [bankChecking, setBankChecking] = useState(false);
+  const bankSignature = JSON.stringify([bankForm.accountHolderName.trim().toLowerCase(), bankForm.accountNumber.trim(), bankForm.ifscCode.trim().toUpperCase()]);
+  const bankSignatureRef = useRef(bankSignature);
+  bankSignatureRef.current = bankSignature;
+  const bankFormRef = useRef(bankForm);
+  bankFormRef.current = bankForm;
   const [targetOrganization, setTargetOrganization] = useState(null);
+  const bankOrganizationId = getOrganizationId(targetOrganization) || organizationIdParam || flowState?.organization?.id || "";
+  const bankVerified = bankVerification.status === "verified" && bankVerification.signature === bankSignature;
+
+  useEffect(() => {
+    if (step !== 3) return;
+    const details = bankFormRef.current;
+    if (!canCheckBankDestination(details)) return;
+    let cancelled = false;
+    const signature = bankSignatureRef.current;
+    const timer = setTimeout(() => dispatch(fetchSellerBankVerification({ ...(bankOrganizationId ? { organizationId: bankOrganizationId } : {}), bankDetails: details })).unwrap()
+      .then((response) => {
+        const data = response?.data?.data || response?.data || response;
+        if (!cancelled && signature === bankSignatureRef.current) setBankVerification({ ...data, signature });
+      }).catch(() => {}), 0);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [dispatch, step, bankOrganizationId]);
   const businessTypes = useDropdownOptions("business-types");
   const countries = useDropdownOptions("countries", { limit: 250 });
   const optionIdByValue = (options, value) =>
@@ -2116,8 +2150,7 @@ const SellerOnboarding = () => {
       flowState?.sellerProfile?.bankVerificationStatus === "rejected";
     const bankLinked =
       !bankRejected &&
-      (!!flowState?.checklist?.bankLinked ||
-        !!flowState?.requirements?.bankDetails?.completed);
+      (flowState?.bankVerificationStatus === "verified" || flowState?.sellerProfile?.bankVerificationStatus === "verified");
     const kycSubmitted =
       !requiresKycRefresh &&
       (!!flowState?.checklist?.kycSubmitted ||
@@ -2984,9 +3017,10 @@ const SellerOnboarding = () => {
     }
     if (name === "accountNumber") {
       normalized = onlyDigits(value, 18);
+      setAccountNumberConfirmation("");
     }
     if (name === "accountHolderName") {
-      normalized = onlyNameCharacters(value, PERSON_NAME_MAX_LENGTH);
+      normalized = value.replace(/[^A-Za-z0-9 .,&'()/-]/g, "").slice(0, 180);
     }
     if (name === "bankName") {
       normalized = onlyBankNameCharacters(value, 120);
@@ -3105,7 +3139,7 @@ const SellerOnboarding = () => {
     } else if (!AADHAAR_REGEX.test(kycForm.aadhaarNumber.trim())) {
       errors.aadhaarNumber =
         "Enter a 12-digit Aadhaar number; all digits cannot be the same.";
-    } else if (!isAadhaarVerified) {
+    } else if (AADHAAR_OTP_UI_ENABLED && !isAadhaarVerified) {
       errors.aadhaarNumber = "Verify Aadhaar OTP before continuing.";
     }
     if (!kycForm.aadhaarFrontFile && !documentUrls.aadhaarFrontUrl)
@@ -3182,6 +3216,7 @@ const SellerOnboarding = () => {
   const buildProfilePayload = ({ includeBankDetails = false } = {}) => {
     const legalBusinessName = profileForm.businessName.trim();
     const payload = {
+      ...(bankOrganizationId ? { organizationId: bankOrganizationId } : {}),
       submitOnboarding: false,
       businessName: legalBusinessName,
       displayName: legalBusinessName,
@@ -3597,11 +3632,11 @@ const SellerOnboarding = () => {
     const errors = {};
     if (!bankForm.accountHolderName.trim())
       errors.accountHolderName = "Account holder name is required";
-    else if (bankForm.accountHolderName.trim().length > PERSON_NAME_MAX_LENGTH)
-      errors.accountHolderName = `Account holder name cannot be more than ${PERSON_NAME_MAX_LENGTH} characters`;
-    else if (!PERSON_NAME_REGEX.test(bankForm.accountHolderName.trim()))
+    else if (bankForm.accountHolderName.trim().length > 180)
+      errors.accountHolderName = "Account holder name cannot be more than 180 characters";
+    else if (!BANK_HOLDER_NAME_REGEX.test(bankForm.accountHolderName.trim()))
       errors.accountHolderName =
-        "Account holder name can contain only letters and spaces";
+        "Enter the account holder name as registered with the bank";
 
     if (!bankForm.accountNumber.trim()) {
       errors.accountNumber = "Account number is required";
@@ -3645,9 +3680,27 @@ const SellerOnboarding = () => {
     return true;
   };
 
+  const checkBankVerification = async () => {
+    if (bankChecking || isOnboardingLoading || !canCheckBankDestination(bankForm)) return;
+    const signature = bankSignatureRef.current;
+    setBankChecking(true);
+    try {
+      const response = await dispatch(fetchSellerBankVerification({ ...(bankOrganizationId ? { organizationId: bankOrganizationId } : {}), bankDetails: bankForm })).unwrap();
+      const data = response?.data?.data || response?.data || response;
+      if (signature === bankSignatureRef.current) setBankVerification({ ...data, signature });
+      if (data.status === "verified") toast.success(data.message);
+    } catch (error) { toast.error(error.message || "Unable to check bank verification"); }
+    finally { setBankChecking(false); }
+  };
+
   const submitBankStep = async (event) => {
     event.preventDefault();
+    if (isOnboardingLoading || bankChecking) return;
     if (!validateBankDetails()) return;
+    if (!bankVerified && accountNumberConfirmation !== bankForm.accountNumber.trim()) {
+      setProfileErrors((prev) => ({ ...prev, accountNumberConfirmation: "Account numbers must match" }));
+      return;
+    }
     try {
       setPageLoading(true);
       if (kycForm.bankProofFile) {
@@ -3667,6 +3720,18 @@ const SellerOnboarding = () => {
       }
       const payload = buildProfilePayload({ includeBankDetails: true });
       await dispatch(updateSellerOnboardingProfile(payload)).unwrap();
+      if (organizationIdParam) await saveOrganizationFromOnboarding();
+      const signature = bankSignatureRef.current;
+      const response = await dispatch(bankVerified
+        ? fetchSellerBankVerification({ ...(bankOrganizationId ? { organizationId: bankOrganizationId } : {}), bankDetails: bankForm })
+        : verifySellerBank({ ...(bankOrganizationId ? { organizationId: bankOrganizationId } : {}), accountNumberConfirmation })).unwrap();
+      const verification = response?.data?.data || response?.data || response;
+      if (signature !== bankSignatureRef.current) return;
+      setBankVerification({ ...verification, signature });
+      if (verification.status !== "verified") {
+        toast.info(verification.message || "Bank verification is pending");
+        return;
+      }
       await dispatch(fetchAuthStatus({ token: onboardingToken })).unwrap();
       setStep(4);
     } catch (error) {
@@ -3736,6 +3801,13 @@ const SellerOnboarding = () => {
       return;
     }
     if (!validateBankDetails()) {
+      setStep(3);
+      return;
+    }
+    const bankStatusResponse = await dispatch(fetchSellerBankVerification({ ...(bankOrganizationId ? { organizationId: bankOrganizationId } : {}), bankDetails: bankForm })).unwrap().catch(() => null);
+    const bankStatus = bankStatusResponse?.data?.data || bankStatusResponse?.data || bankStatusResponse;
+    if (bankStatus?.status !== "verified") {
+      toast.error("Verify your bank account before submitting onboarding");
       setStep(3);
       return;
     }
@@ -3840,7 +3912,7 @@ const SellerOnboarding = () => {
         open={showBankProofGuidance}
         onClose={() => setShowBankProofGuidance(false)}
       />
-      {aadhaarOtpModalOpen &&
+      {AADHAAR_OTP_UI_ENABLED && aadhaarOtpModalOpen &&
         createPortal(
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4">
             <div className="w-full max-w-md rounded-[2px] bg-white p-5 shadow-xl">
@@ -4134,7 +4206,7 @@ const SellerOnboarding = () => {
                         required
                         data-has-value={Boolean(kycForm.aadhaarNumber)}
                       />
-                      <button
+                      {AADHAAR_OTP_UI_ENABLED && <button
                         type="button"
                         onClick={handleSendAadhaarOtp}
                         disabled={
@@ -4151,7 +4223,7 @@ const SellerOnboarding = () => {
                             : aadhaarVerification.referenceId
                               ? "Resend OTP"
                               : "Verify OTP"}
-                      </button>
+                      </button>}
                     </div>
                     {kycErrors.aadhaarNumber && (
                       <p className={ERROR_CLASS}>{kycErrors.aadhaarNumber}</p>
@@ -4162,7 +4234,7 @@ const SellerOnboarding = () => {
                           Verify Aadhaar with OTP before final KYC submission.
                         </p>
                       )} */}
-                    {aadhaarVerification.testMode &&
+                    {AADHAAR_OTP_UI_ENABLED && aadhaarVerification.testMode &&
                     aadhaarVerification.referenceId &&
                     !isAadhaarVerified ? (
                       <p className="mt-1 inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-700">
@@ -4762,7 +4834,15 @@ const SellerOnboarding = () => {
                     </div>
                   )}
 
-                <div className="grid w-full grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2">
+                <div className="mb-5 rounded-md border border-gray-200 bg-gray-50 px-4 py-3" role="status" aria-live="polite">
+                  <p className="text-sm font-semibold">Bank verification: {bankVerified ? "Verified" : bankVerification.signature === bankSignature ? String(bankVerification.status || "not_submitted").replaceAll("_", " ") : "Not verified"}</p>
+                  <p className="mt-1 text-sm">{bankVerification.signature === bankSignature ? bankVerification.message || "Verify this bank account before continuing." : "Verify these bank details before continuing."}</p>
+                  {bankVerification.signature === bankSignature && bankVerification.beneficiaryName && <p className="mt-1 text-sm">Bank beneficiary: {bankVerification.beneficiaryName}</p>}
+                  <button type="button" className="admin-btn-secondary mt-3" disabled={isOnboardingLoading || bankChecking || !canCheckBankDestination(bankForm)} onClick={checkBankVerification}>
+                    {bankChecking ? "Checking..." : "Check verification status"}
+                  </button>
+                </div>
+                <fieldset disabled={isOnboardingLoading || bankChecking} className="grid w-full grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2">
                   <div>
                     <label className="mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]">
                       Account Holder Name {STEP_ONE_REQUIRED}
@@ -4773,7 +4853,7 @@ const SellerOnboarding = () => {
                       className={STEP_ONE_INPUT_CLASS}
                       value={bankForm.accountHolderName}
                       onChange={onBankChange}
-                      maxLength={PERSON_NAME_MAX_LENGTH}
+                      maxLength={180}
                     />
                     {profileErrors.accountHolderName && (
                       <p className={ERROR_CLASS}>
@@ -4813,6 +4893,15 @@ const SellerOnboarding = () => {
                         {profileErrors.accountNumber}
                       </p>
                     )}
+                  </div>
+                  <div>
+                    <label htmlFor="bankAccountConfirmation" className="mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]">
+                      Confirm Account Number {STEP_ONE_REQUIRED}
+                    </label>
+                    <input id="bankAccountConfirmation" name="accountNumberConfirmation" inputMode="numeric" autoComplete="off" maxLength={18}
+                      className={STEP_ONE_INPUT_CLASS} value={accountNumberConfirmation}
+                      onChange={(event) => { setAccountNumberConfirmation(onlyDigits(event.target.value, 18)); setProfileErrors((prev) => ({ ...prev, accountNumberConfirmation: null })); }} />
+                    {profileErrors.accountNumberConfirmation && <p className={ERROR_CLASS}>{profileErrors.accountNumberConfirmation}</p>}
                   </div>
                   <div>
                     <label className="mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]">
@@ -4870,7 +4959,7 @@ const SellerOnboarding = () => {
                       }
                     />
                   </div>
-                </div>
+                </fieldset>
               </OnboardingSection>
 
               <OnboardingActions>
@@ -4882,11 +4971,11 @@ const SellerOnboarding = () => {
                   Back
                 </button>
                 <button
-                  disabled={isOnboardingLoading}
+                  disabled={isOnboardingLoading || bankChecking || (!bankVerified && bankVerification.signature === bankSignature && ["pending", "review_required"].includes(bankVerification.status))}
                   className={PRIMARY_BUTTON_CLASS}
                   type="submit"
                 >
-                  Continue
+                  {isOnboardingLoading ? "Saving..." : bankVerified || bankVerification.mode === "static" ? "Continue" : "Verify bank account and continue"}
                 </button>
               </OnboardingActions>
             </form>

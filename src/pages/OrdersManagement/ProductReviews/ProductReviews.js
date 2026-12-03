@@ -1,3 +1,4 @@
+import { getProductImages } from "../../../_helpers/productMedia";
 import React, { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
@@ -74,30 +75,6 @@ const getProductName = (row = {}) =>
   row.product?.sku ||
   row.title ||
   "";
-
-const getProductImage = (row = {}) => {
-  const images = [
-    row.productImage,
-    row.product?.image,
-    row.product?.imageUrl,
-    row.product?.thumbnail,
-    row.product?.thumbnailUrl,
-    row.product?.images?.find(Boolean),
-    row.product?.commonImages?.find(Boolean),
-    row.image,
-    row.imageUrl,
-    row.thumbnail,
-    row.thumbnailUrl,
-    row.images?.find(Boolean),
-    row.commonImages?.find(Boolean),
-  ];
-
-  const image = images.find(Boolean);
-
-  return typeof image === "string"
-    ? image
-    : image?.url || image?.imageUrl || image?.src || "";
-};
 
 const cssImageUrl = (value) =>
   `url("${String(value || "").replace(/"/g, "%22")}")`;
@@ -501,8 +478,6 @@ const ProductReviews = () => {
   const reviewsData = useSelector((state) => state.adminCore);
 
   const [reviewDetailsTarget, setReviewDetailsTarget] = useState(null);
-  const [previewImage, setPreviewImage] = useState("");
-  const [imagePreviewOpen, setImagePreviewOpen] = useState(false);
 
   const list = useListPage({
     defaultPageSize: 10,
@@ -973,12 +948,14 @@ const ProductReviews = () => {
       headerClassName: "text-center",
       cellClassName: "text-center",
       render: (_, row) => {
-        const productImage = getProductImage(row);
+        const productImages = getProductImages(row);
+        const productImage = productImages[0] || "";
         const productName = getProductName(row) || "Product";
 
         return (
           <ImageThumbnail
             src={productImage}
+            images={productImages}
             alt={productName}
             size="sm"
             className="!rounded-md border-gray-200 bg-gray-50"
@@ -986,16 +963,10 @@ const ProductReviews = () => {
             showZoomIcon
             showViewButton={Boolean(productImage)}
             viewButtonText="View"
-            onClick={() => {
-              if (!productImage) return;
-              setPreviewImage(productImage);
-              setImagePreviewOpen(true);
-            }}
           />
         );
       },
     },
-    ,
     {
       key: "productId",
       label: "Product Name",
@@ -1189,72 +1160,72 @@ const ProductReviews = () => {
         }
       />
 
-    {isDetailMode && (
-  <ContentPanel
-    title={selectedProductTitle}
-    description="Review summary and status-wise review statistics for this product."
-    className="mb-6"
-    action={
-      <RatingStars
-        value={
-          detailPayload.summary?.avgRating ||
-          selectedSummaryRow?.averageRating ||
-          selectedProduct?.rating ||
-          0
-        }
-      />
-    }
-    bodyClassName="p-4"
-  >
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <Cards
-        label="Total Reviews"
-        value={Number(
-          detailPayload.summary?.count ||
-            selectedSummaryRow?.reviewCount ||
-            total ||
-            0
-        )}
-      />
+      {isDetailMode && (
+        <ContentPanel
+          title={selectedProductTitle}
+          description="Review summary and status-wise review statistics for this product."
+          className="mb-6"
+          action={
+            <RatingStars
+              value={
+                detailPayload.summary?.avgRating ||
+                selectedSummaryRow?.averageRating ||
+                selectedProduct?.rating ||
+                0
+              }
+            />
+          }
+          bodyClassName="p-4"
+        >
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <Cards
+              label="Total Reviews"
+              value={Number(
+                detailPayload.summary?.count ||
+                  selectedSummaryRow?.reviewCount ||
+                  total ||
+                  0,
+              )}
+            />
 
-      <Cards
-        label="Published"
-        value={
-          selectedSummaryRow?.publishedCount ||
-          selectedStatusCounts.published ||
-          0
-        }
-      />
+            <Cards
+              label="Published"
+              value={
+                selectedSummaryRow?.publishedCount ||
+                selectedStatusCounts.published ||
+                0
+              }
+            />
 
-      <Cards
-        label="Pending"
-        value={
-          selectedSummaryRow?.pendingCount ||
-          selectedStatusCounts.pending ||
-          0
-        }
-      />
+            <Cards
+              label="Pending"
+              value={
+                selectedSummaryRow?.pendingCount ||
+                selectedStatusCounts.pending ||
+                0
+              }
+            />
 
-      <Cards
-        label="Hidden"
-        value={
-          selectedSummaryRow?.hiddenCount ||
-          selectedStatusCounts.hidden ||
-          0
-        }
-      />
+            <Cards
+              label="Hidden"
+              value={
+                selectedSummaryRow?.hiddenCount ||
+                selectedStatusCounts.hidden ||
+                0
+              }
+            />
 
-      <Cards
-        label="Rejected"
-        value={
-          selectedSummaryRow?.rejectedCount ||
-          selectedStatusCounts.rejected ||
-          0
-        }
-      />
-    </div>
-  </ContentPanel>
-)}
+            <Cards
+              label="Rejected"
+              value={
+                selectedSummaryRow?.rejectedCount ||
+                selectedStatusCounts.rejected ||
+                0
+              }
+            />
+          </div>
+        </ContentPanel>
+      )}
 
       <DataTable
         columns={columns}
@@ -1521,43 +1492,6 @@ const ProductReviews = () => {
         onClose={() => setReviewDetailsTarget(null)}
         onModerate={handleReviewStatus}
       />
-
-      {imagePreviewOpen && previewImage && (
-        <div
-          className="fixed inset-0 z-[110] flex items-center justify-center bg-gray-950/70 p-4 backdrop-blur-sm"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setImagePreviewOpen(false);
-              setPreviewImage("");
-            }
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Product image preview"
-            className="relative flex max-h-[85vh] w-full max-w-2xl items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-white p-4 shadow-2xl"
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setImagePreviewOpen(false);
-                setPreviewImage("");
-              }}
-              aria-label="Close image preview"
-              className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm transition hover:bg-gray-100"
-            >
-              <MdClose size={21} />
-            </button>
-
-            <img
-              src={previewImage}
-              alt="Product preview"
-              className="max-h-[75vh] max-w-full rounded-lg object-contain"
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 };

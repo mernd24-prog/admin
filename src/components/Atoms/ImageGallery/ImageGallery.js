@@ -4,8 +4,17 @@ import { normalizeImageList } from "../../../_helpers/productMedia";
 
 const ImageGallery = ({ images, isOpen, onClose }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [failedImages, setFailedImages] = useState(() => new Set());
 
   const imageArray = normalizeImageList(images);
+  const imageKey = imageArray.join("\n");
+
+  useEffect(() => {
+    if (isOpen) {
+      setCurrentIndex(0);
+      setFailedImages(new Set());
+    }
+  }, [isOpen, imageKey]);
 
   const isFirst = currentIndex === 0;
   const isLast = currentIndex === imageArray.length - 1;
@@ -108,11 +117,25 @@ const ImageGallery = ({ images, isOpen, onClose }) => {
 
               {/* Main Image */}
               <div className="h-[40vh] w-full">
-                <img
-                  src={imageArray[currentIndex]}
-                  alt={`Product view ${currentIndex + 1}`}
-                  className="h-full w-full object-contain"
-                />
+                {failedImages.has(imageArray[currentIndex]) ? (
+                  <p
+                    role="status"
+                    className="flex h-full items-center justify-center text-gray-600"
+                  >
+                    This image is unavailable.
+                  </p>
+                ) : (
+                  <img
+                    src={imageArray[currentIndex]}
+                    onError={() =>
+                      setFailedImages((previous) =>
+                        new Set(previous).add(imageArray[currentIndex]),
+                      )
+                    }
+                    alt={`Product view ${currentIndex + 1}`}
+                    className="h-full w-full object-contain"
+                  />
+                )}
               </div>
 
               {/* Next Button */}

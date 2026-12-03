@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { MdInventory2, MdZoomIn } from "react-icons/md";
 import ImageViewer from "./ImageViewer";
+import { normalizeImageList } from "../../_helpers/productMedia";
 
 export const ImageThumbnail = ({
   src,
@@ -15,13 +16,10 @@ export const ImageThumbnail = ({
   onClick,
 }) => {
   const [modalOpen, setModalOpen] = useState(false);
+  const [failedImages, setFailedImages] = useState(() => new Set());
 
-  const imageList =
-    Array.isArray(images) && images.length > 0
-      ? images.filter(Boolean)
-      : src
-        ? [src]
-        : [];
+  const imageList = normalizeImageList(images, src);
+  const thumbnail = imageList.find((image) => !failedImages.has(image));
 
   const hasImage = imageList.length > 0;
 
@@ -67,12 +65,27 @@ export const ImageThumbnail = ({
       <div
         className={`group relative flex shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-[var(--admin-line)] bg-white transition-all hover:border-[var(--admin-gold)] hover:shadow-md ${dimensionClass} ${className}`}
         onClick={handleClick}
-        title={hasImage ? "View variant images" : alt}
+        title={
+          hasImage
+            ? `View ${imageList.length} image${imageList.length === 1 ? "" : "s"}`
+            : alt
+        }
+        role={hasImage ? "button" : undefined}
+        tabIndex={hasImage ? 0 : undefined}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            handleClick(event);
+          }
+        }}
       >
-        {hasImage ? (
+        {thumbnail ? (
           <>
             <img
-              src={imageList[0]}
+              src={thumbnail}
+              onError={() =>
+                setFailedImages((previous) => new Set(previous).add(thumbnail))
+              }
               alt={alt}
               className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-110"
             />

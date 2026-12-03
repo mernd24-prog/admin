@@ -75,7 +75,7 @@ const getPendingCopy = (verificationCase) => {
       title: "Bank Verification Pending",
       subtitleTitle: "Your KYC Is Approved",
       description:
-        "Your KYC details are approved. Your bank verification is still under review.",
+        "Your KYC details are approved. Verify your bank account from onboarding or My Organizations. Pending verification results can be checked there.",
     };
   }
 

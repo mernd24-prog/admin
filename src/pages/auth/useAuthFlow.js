@@ -795,9 +795,7 @@ export const useAuthFlow = ({
 
             setInlineError(
               AUTH_FORM_TYPES.LOGIN,
-              sellerPanel
-                ? "Invalid Credentials."
-                : "Invalid Credentials.",
+              "Invalid Credentials.",
             );
 
             return;

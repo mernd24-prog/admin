@@ -90,6 +90,7 @@ export const isTokenExpiring = (token, skewMs = 5 * 60 * 1000) => {
 
 export const isAuthEndpoint = (url = "") => {
   const normalized = String(url || "").toLowerCase();
+  if (/\/auth\/(seller|admin)\/(forgot-password|verify-reset-otp|reset-password)(?:[/?#]|$)/.test(normalized)) return true;
   return [
     "/auth/login",
     "/auth/register",

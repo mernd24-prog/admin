@@ -1,3 +1,4 @@
+import { referralPartnerIdentity } from "../../utils/referralPartnerIdentity";
 import PermissionGuard from "../../components/Atoms/PermissionGuard/PermissionGuard";
 import { usePermission } from "../../_helpers/usePermission";
 import React, { useEffect, useMemo, useState } from "react";
@@ -78,14 +79,7 @@ const getReferralOrderOwnerId = (order = {}) =>
   order.influencerId ||
   order.influencer_id;
 
-const fullName = (user = {}) => {
-  const profile = user.profile || {};
-  return (
-    [profile.firstName, profile.lastName].filter(Boolean).join(" ") ||
-    user.email ||
-    "Referral Partner"
-  );
-};
+const fullName = (record = {}) => referralPartnerIdentity(record).name;
 
 const shortId = (value) => (value ? String(value).slice(0, 12) : "-");
 
@@ -768,10 +762,10 @@ const ReferralPartnerDetails = () => {
         associate: (
           <div className="min-w-0">
             <div className="truncate font-medium text-gray-900">
-              {fullName(associate.user)}
+              {fullName(associate)}
             </div>
             <div className="truncate text-xs text-gray-500">
-              {associate.user?.email || "Linked account"}
+              {referralPartnerIdentity(associate).contact}
             </div>
           </div>
         ),
@@ -964,7 +958,7 @@ const ReferralPartnerDetails = () => {
         title="Referral Partner Details"
         backPath="/app/referral-commerce/influencers"
         onBack={() => navigate("/app/referral-commerce/influencers")}
-        subtitle={fullName(influencer?.user || {})}
+        subtitle={fullName(influencer || {})}
         status={partnerTypeLabel(influencer?.influencerType)}
         breadcrumbs={[
           { label: "Marketing" },

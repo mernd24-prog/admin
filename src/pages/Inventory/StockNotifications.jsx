@@ -1,10 +1,10 @@
+import { getProductImages } from "../../_helpers/productMedia";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   MdEmail,
   MdInventory2,
   MdRefresh,
   MdSend,
-  MdClose,
   MdImageNotSupported,
 } from "react-icons/md";
 import { toast } from "sonner";
@@ -47,19 +47,17 @@ const getPaginationTotal = (payload = {}, fallback = 0) =>
       fallback,
   );
 
-const productImageCell = (row = {}, onPreview) => (
+const productImageCell = (row = {}) => (
   <ImageThumbnail
-    src={row.productImage}
+    src={getProductImages(row)[0]}
+    images={getProductImages(row)}
     alt={row.productTitle || "Product"}
     size="sm"
     className="!rounded-md border-[var(--admin-line)] bg-white"
     fallbackIcon={<MdImageNotSupported size={20} />}
     showZoomIcon
-    showViewButton={Boolean(row.productImage)}
+    showViewButton={getProductImages(row).length > 0}
     viewButtonText="View"
-    onClick={() => {
-      if (row.productImage) onPreview(row.productImage);
-    }}
   />
 );
 
@@ -95,7 +93,6 @@ const StockNotifications = () => {
   const [sendingId, setSendingId] = useState("");
   const [selectedKeys, setSelectedKeys] = useState([]);
   const [bulkSending, setBulkSending] = useState(false);
-  const [previewImage, setPreviewImage] = useState("");
   const [exportLoading, setExportLoading] = useState(false);
 
   // Queue emails modal states
@@ -271,8 +268,7 @@ const StockNotifications = () => {
         label: "Image",
         headerClassName: "text-center",
         cellClassName: "text-center",
-        render: (_, row) =>
-          productImageCell(row, (image) => setPreviewImage(image)),
+        render: (_, row) => productImageCell(row),
       },
       { key: "customer", label: "User", render: (_, row) => userCell(row) },
       {
@@ -540,40 +536,6 @@ const StockNotifications = () => {
           </div>
         </div>
       </DefaultMiddleModal>
-
-      {/* Product Image Preview Modal */}
-      {previewImage && (
-        <div
-          className="fixed inset-0 z-[110] flex items-center justify-center bg-gray-950/70 p-4 backdrop-blur-sm"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setPreviewImage("");
-            }
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Product image preview"
-            className="relative flex max-h-[85vh] w-full max-w-2xl items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-white p-4 shadow-2xl"
-          >
-            <button
-              type="button"
-              onClick={() => setPreviewImage("")}
-              aria-label="Close image preview"
-              className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm transition hover:bg-gray-100"
-            >
-              <MdClose size={21} />
-            </button>
-
-            <img
-              src={previewImage}
-              alt="Product preview"
-              className="max-h-[75vh] max-w-full rounded-lg object-contain"
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 };

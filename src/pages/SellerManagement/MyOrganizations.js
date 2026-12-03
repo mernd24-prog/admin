@@ -14,6 +14,7 @@ import {
 import { PageHeader, StatusBadge } from "../../components/Shared";
 import { apiRequest } from "../../_helpers/apiConfig";
 import { ENDPOINTS } from "../../_helpers/endpoints";
+import VerificationDecisionModal from "../../components/Seller/VerificationDecisionModal";
 import {
   setSelectedSellerOrganizationId,
   getSelectedSellerOrganizationId,
@@ -408,6 +409,7 @@ const OrgFormModal = ({ open, mode, form, errors, submitting, sellerLoginEmail, 
   const bodyRef = useRef(null);
   if (!open) return null;
   const isEdit = mode === "edit";
+  const bankOnly = mode === "bank";
   const hasErrors = Object.keys(errors).length > 0;
 
   const copyBillingToPickup = () =>
@@ -425,7 +427,7 @@ MAX_DOB.setFullYear(MAX_DOB.getFullYear() - 18);
         <div className="flex items-center justify-between border-b border-[#E6E6E6] px-5 py-4">
           <div>
             <h3 className="text-sm font-semibold text-[#202337]">
-              {isEdit ? "Edit Organization" : "Add New Organization"}
+              {bankOnly ? "Change bank account" : isEdit ? "Edit Organization" : "Add New Organization"}
             </h3>
             <p className="mt-0.5 text-xs text-[#65718b]">
               {isEdit
@@ -443,6 +445,7 @@ MAX_DOB.setFullYear(MAX_DOB.getFullYear() - 18);
 
           {hasErrors && <ErrorSummary errors={errors} />}
 
+          {!bankOnly && <>
           {/* Business Identity */}
           <section className="rounded-lg border border-[#E6E6E6] p-4">
             <h4 className="mb-3 text-sm font-semibold text-[#202337]">Business Identity</h4>
@@ -517,6 +520,7 @@ MAX_DOB.setFullYear(MAX_DOB.getFullYear() - 18);
             </div>
           </section>
 
+          </>}
           {/* Bank Details */}
           <section className="rounded-lg border border-[#E6E6E6] p-4">
             <h4 className="mb-1 text-sm font-semibold text-[#202337]">Bank Details</h4>
@@ -544,6 +548,8 @@ MAX_DOB.setFullYear(MAX_DOB.getFullYear() - 18);
               </FieldRow>
             </div>
           </section>
+          {!bankOnly && <>
+
 
           {/* KYC Documents */}
           <section className="rounded-lg border border-[#E6E6E6] p-4">
@@ -668,6 +674,7 @@ MAX_DOB.setFullYear(MAX_DOB.getFullYear() - 18);
               </FieldRow>
             </div>
           </section>
+          </>}
         </div>
 
         {/* Footer */}
@@ -682,7 +689,7 @@ MAX_DOB.setFullYear(MAX_DOB.getFullYear() - 18);
           <div className="flex gap-2">
             <PrimaryButton variant="ghost" onClick={onClose} disabled={submitting}>Cancel</PrimaryButton>
             <PrimaryButton onClick={onSubmit} disabled={submitting} icon={<MdCheckCircle size={18} />}>
-              {submitting ? "Saving..." : isEdit ? "Save Changes" : "Submit for Review"}
+              {submitting ? "Saving..." : bankOnly ? "Save bank details for verification" : isEdit ? "Save Changes" : "Submit for Review"}
             </PrimaryButton>
           </div>
         </div>
@@ -693,7 +700,7 @@ MAX_DOB.setFullYear(MAX_DOB.getFullYear() - 18);
 
 // ─── Organization Card ────────────────────────────────────────────────────────
 
-const OrgCard = ({ org, isActive, onEdit, onSetDefault, submitting }) => {
+const OrgCard = ({ org, isActive, onEdit, onSetDefault, onVerifyBank, submitting }) => {
   const id = orgId(org);
   const status = org.approvalStatus || "draft";
   const approved = status === "approved" || status === "active";
@@ -729,6 +736,8 @@ const OrgCard = ({ org, isActive, onEdit, onSetDefault, submitting }) => {
         <StatusBadge status={status} dot size="sm" />
         {org.kycStatus && <StatusBadge status={org.kycStatus} label={`KYC: ${labelize(org.kycStatus)}`} size="xs" />}
         {org.bankVerificationStatus && <StatusBadge status={org.bankVerificationStatus} label={`Bank: ${labelize(org.bankVerificationStatus)}`} size="xs" />}
+        {(org.bankVerificationStatus !== "verified" || org.metadata?.bankVerification?.status !== "verified" || org.metadata?.bankVerification?.mode !== "live") && <button type="button" className="admin-btn-secondary" disabled={submitting} onClick={() => onVerifyBank(org)}>Verify bank account</button>}
+        {org.metadata?.bankVerification?.message && <p className="w-full text-xs" role="status">{org.metadata.bankVerification.message}</p>}
         {org.goLiveStatus && <StatusBadge status={org.goLiveStatus} label={`Go Live: ${labelize(org.goLiveStatus)}`} size="xs" />}
       </div>
 
@@ -762,7 +771,7 @@ const OrgCard = ({ org, isActive, onEdit, onSetDefault, submitting }) => {
             <p className="text-[#8a93a5]">Bank</p>
             <p className="font-medium text-[#202337]">
               {org.bankDetails.bankName}
-              {org.bankDetails.accountNumber ? ` · A/C ${org.bankDetails.accountNumber}` : ""}
+              {org.bankDetails.accountNumber ? ` · A/C •••• ${org.bankDetails.accountNumber.slice(-4)}` : ""}
             </p>
           </div>
         )}
@@ -787,9 +796,7 @@ const OrgCard = ({ org, isActive, onEdit, onSetDefault, submitting }) => {
             {status === "rejected" || status === "blocked" ? "Correct & Resubmit" : "Edit"}
           </button>
         ) : (
-          <span className="rounded-md border border-[var(--admin-line)] bg-white px-3 py-1.5 text-xs text-[var(--admin-soft-text)]">
-            Legal details locked after approval
-          </span>
+          <button type="button" className="admin-btn-secondary" disabled={submitting} onClick={() => onEdit(org, "bank")}>Change bank account</button>
         )}
         {!org.isDefault && canOperate && (
           <button
@@ -810,6 +817,7 @@ const OrgCard = ({ org, isActive, onEdit, onSetDefault, submitting }) => {
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 const MyOrganizations = () => {
+  const [bankOrganization, setBankOrganization] = useState(null);
   const [organizations, setOrganizations] = useState([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -849,10 +857,10 @@ const MyOrganizations = () => {
     setModal({ open: true, mode: "create", org: null });
   };
 
-  const openEdit = (org) => {
+  const openEdit = (org, mode = "edit") => {
     setForm(normalizeForEdit(org));
     setErrors({});
-    setModal({ open: true, mode: "edit", org });
+    setModal({ open: true, mode, org });
   };
 
   const closeModal = () => {
@@ -896,7 +904,8 @@ const MyOrganizations = () => {
   };
 
   const handleSubmit = async () => {
-    const errs = validateForm(form);
+    const validation = validateForm(form);
+    const errs = modal.mode === "bank" ? Object.fromEntries(Object.entries(validation).filter(([key]) => key.startsWith("bank."))) : validation;
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
       toast.error(Object.values(errs)[0]);
@@ -905,8 +914,8 @@ const MyOrganizations = () => {
     setErrors({});
     try {
       setSubmitting(true);
-      const payload = buildPayload(form);
-      if (modal.mode === "edit") {
+      const payload = modal.mode === "bank" ? { bankDetails: form.bankDetails } : buildPayload(form);
+      if (["edit", "bank"].includes(modal.mode)) {
         await apiRequest("PATCH", ENDPOINTS.sellers.myOrganization(orgId(modal.org)), payload);
         toast.success("Organization updated and resubmitted for review");
       } else {
@@ -1030,6 +1039,7 @@ const MyOrganizations = () => {
               org={org}
               isActive={orgId(org) === activeOrgId}
               onEdit={openEdit}
+              onVerifyBank={setBankOrganization}
               onSetDefault={handleSetDefault}
               submitting={submitting}
             />
@@ -1037,6 +1047,19 @@ const MyOrganizations = () => {
         </div>
       )}
 
+      <VerificationDecisionModal isOpen={Boolean(bankOrganization)} onClose={() => setBankOrganization(null)}
+        title="Verify your bank account" decisionLabel="Action" defaultDecision="status"
+        options={[{ value: "status", label: "Check current verification" }, { value: "verify", label: "Verify saved bank account" }, { value: "manual", label: "Submit bank proof for admin review" }]}
+        referenceLabel="Confirm saved account number (required to start verification)" referencePlaceholder="Enter the account number again"
+        onSubmit={async (action, note, confirmation) => {
+          const response = await apiRequest("POST", action === "verify" ? ENDPOINTS.sellers.bankVerify : action === "manual" ? ENDPOINTS.sellers.bankManualSubmit : ENDPOINTS.sellers.bankVerificationStatus,
+            { organizationId: orgId(bankOrganization), ...(action === "verify" ? { accountNumberConfirmation: confirmation } : {}) });
+          const data = response?.data?.data || response?.data || response;
+          await loadOrganizations();
+          if (action === "manual") { toast.success(data.message || "Bank proof submitted for admin review"); return; }
+          if (data.status !== "verified") throw new Error(data.message || "Verification is pending");
+          toast.success("Bank account verified");
+        }} submitText="Check / verify bank" />
       <OrgFormModal
         open={modal.open}
         mode={modal.mode}

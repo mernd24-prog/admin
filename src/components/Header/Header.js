@@ -213,13 +213,13 @@ export default function Header({
   const [headerTitle, setHeaderTitle] = useState("");
   const [userData, setUserData] = useState({});
 
-  const [, setOrganizations] = useState([]);
+  const [organizations, setOrganizations] = useState([]);
   const [, setIncompleteOrgs] = useState([]);
 
   const [showIncompletePopup, setShowIncompletePopup] = useState(false);
   const [pendingIncompleteOrg] = useState(null);
 
-  const [, setSelectedOrganizationIdState] = useState(
+  const [selectedOrganizationId, setSelectedOrganizationIdState] = useState(
     getSelectedSellerOrganizationId(),
   );
 
@@ -524,6 +524,28 @@ export default function Header({
 
           {/* Right: notifications and user profile */}
           <div className="flex flex-shrink-0 items-center gap-3">
+            {/* {isSellerPanel() && SELLER_ROLES.has(userData?.role) && organizations.length > 0 && (
+              <select
+                aria-label="Switch organization"
+                value={selectedOrganizationId}
+                onChange={(event) => {
+                  const organizationId = event.target.value;
+                  if (organizationId === selectedOrganizationId) return;
+                  setSelectedSellerOrganizationId(organizationId);
+                  window.location.assign("/app/home");
+                }}
+                className="h-9 min-w-0 max-w-[7rem] truncate rounded-md border border-[var(--admin-line)] bg-white px-2 text-sm text-[var(--admin-blue)] sm:max-w-[13rem]"
+              >
+                {organizations.map((organization) => {
+                  const id = String(organization.id || organization.organizationId);
+                  return (
+                    <option key={id} value={id}>
+                      {organization.displayName || organization.legalBusinessName || organization.businessName || "Organization"}
+                    </option>
+                  );
+                })}
+              </select>
+            )} */}
             {isAdminOrSuper && (
               <Tooltip text="Queries" position="bottom">
                 <button

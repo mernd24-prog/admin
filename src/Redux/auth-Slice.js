@@ -1,12 +1,16 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { apiRequest } from "../_helpers/apiConfig";
 import { ENDPOINTS } from "../_helpers/endpoints";
+import { isSellerPanel } from "../_helpers/panelConfig";
 import {
   clearStoredAuth,
   extractAllowedModules,
   extractRole,
   setStoredAuth,
 } from "../_helpers/authStorage";
+
+const passwordRecoveryEndpoint = (action) =>
+  `/auth/${isSellerPanel() ? "seller" : "admin"}/${action}`;
 
 /*
 BACKEND ROUTES USED
@@ -211,7 +215,7 @@ export const forgotPassword = createAsyncThunk(
     try {
       const response = await apiRequest(
         "POST",
-        ENDPOINTS.auth.forgotPassword,
+        passwordRecoveryEndpoint("forgot-password"),
         payload
       );
 
@@ -236,7 +240,9 @@ export const verifyOtp = createAsyncThunk(
     try {
       const response = await apiRequest(
         "POST",
-        ENDPOINTS.auth.verifyOtp,
+        payload.purpose === "forgot_password"
+          ? passwordRecoveryEndpoint("verify-reset-otp")
+          : ENDPOINTS.auth.verifyOtp,
         payload
       );
 
@@ -259,10 +265,11 @@ export const resendOtp = createAsyncThunk(
   "auth/resendOtp",
   async (payload, { rejectWithValue }) => {
     try {
+      const isPasswordRecovery = payload.purpose === "forgot_password";
       const response = await apiRequest(
         "POST",
-        ENDPOINTS.auth.resendOtp,
-        payload
+        isPasswordRecovery ? passwordRecoveryEndpoint("forgot-password") : ENDPOINTS.auth.resendOtp,
+        isPasswordRecovery ? { email: payload.email } : payload
       );
 
       return response;
@@ -286,7 +293,7 @@ export const resetPassword = createAsyncThunk(
     try {
       const response = await apiRequest(
         "POST",
-        ENDPOINTS.auth.resetPassword,
+        passwordRecoveryEndpoint("reset-password"),
         payload
       );
 

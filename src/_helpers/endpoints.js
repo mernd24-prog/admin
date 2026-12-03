@@ -81,6 +81,9 @@ export const ENDPOINTS = {
     myChargeSettings: "/sellers/me/charge-settings",
     onboardingKyc: "/sellers/onboarding/kyc",
     onboardingProfile: "/sellers/onboarding/profile",
+    bankVerify: "/sellers/onboarding/bank/verify",
+    bankManualSubmit: "/sellers/onboarding/bank/manual-submit",
+    bankVerificationStatus: "/sellers/onboarding/bank/status",
     aadhaarPrecheck: "/sellers/kyc/aadhaar/precheck",
     aadhaarSendOtp: "/sellers/kyc/aadhaar/send-otp",
     aadhaarVerifyOtp: "/sellers/kyc/aadhaar/verify-otp",
@@ -327,6 +330,7 @@ export const ENDPOINTS = {
     productAmounts: "/admin/referral/product-amounts",
     productAmount: (configId) => `/admin/referral/product-amounts/${configId}`,
     influencers: "/admin/referral/influencers",
+    deleteInfluencer: (influencerId) => `/admin/referral/influencers/${influencerId}`,
     parentInfluencers: "/admin/referral/influencers/parents",
     brandAssociatesByParent: (parentId) =>
       `/admin/referral/influencers/${parentId}/brand-associates`,

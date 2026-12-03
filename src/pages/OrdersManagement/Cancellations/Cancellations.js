@@ -831,7 +831,7 @@ const Cancellations = () => {
             });
           }
 
-          if (!isSeller && row.status === "manual_review") {
+          if (!isSeller && row.status === "manual_review" && !row.metadata?.refundSubmissionUncertain && !["queued", "submitting"].includes(row.metadata?.refundSubmissionState)) {
             if (
               !row.metadata?.refundSubmissionUncertain &&
               (row.paymentProvider === "razorpay" ||

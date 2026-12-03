@@ -80,15 +80,28 @@ export const getDefaultVariant = (product = {}) => {
 
 export const getProductImages = (product = {}) =>
   normalizeImageList(
+    product.variant?.images,
+    product.productImages,
     getDefaultVariant(product)?.images,
     product.images,
+    product.commonImages,
     product.imageUrls,
     product.product_image_id?.images,
     product.media?.images,
     product.gallery,
+    product.product?.productImages,
+    product.product?.images,
+    product.product?.commonImages,
+    product.variants?.map((variant) => [variant?.image, variant?.images]),
+    product.productImage,
+    product.product_image,
     product.image,
+    product.imageUrl,
+    product.imageURL,
     product.thumbnail,
     product.thumbnailUrl,
+    product.product?.image,
+    product.product?.thumbnail,
   );
 
 export const getPrimaryProductImage = (product = {}) =>

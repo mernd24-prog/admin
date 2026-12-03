@@ -1,3 +1,4 @@
+import { referralPartnerIdentity } from "../../utils/referralPartnerIdentity";
 import PermissionGuard from "../../components/Atoms/PermissionGuard/PermissionGuard";
 import { usePermission } from "../../_helpers/usePermission";
 import MarketingSettings from "../../components/Marketing/MarketingSettings";
@@ -24,6 +25,7 @@ import {
   Search,
   Share2,
   ShieldAlert,
+  Trash2,
   UploadCloud,
   MoreVertical,
   UserPlus,
@@ -397,14 +399,7 @@ const getId = (record = {}) =>
   record.payoutId;
 const shortId = (value) => (value ? String(value).slice(0, 12) : "-");
 
-const fullName = (user = {}) => {
-  const profile = user.profile || {};
-  return (
-    [profile.firstName, profile.lastName].filter(Boolean).join(" ") ||
-    user.email ||
-    "Referral Partner"
-  );
-};
+const fullName = (record = {}) => referralPartnerIdentity(record).name;
 
 const formatCoins = (value) =>
   formatLabel(
@@ -1334,6 +1329,8 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
 
 const ReferralCommerce = () => {
   const { can, canAny, permMap } = usePermission();
+  const [deletePartner, setDeletePartner] = useState(null);
+  const [deletingPartner, setDeletingPartner] = useState(false);
   const { section } = useParams();
   const navigate = useNavigate();
   const referralCodeStatuses = useDropdownOptions("referral-code-statuses");
@@ -1543,7 +1540,7 @@ const ReferralCommerce = () => {
       nodes.reduce((matches, node) => {
         const children = filterNodes(node.children || []);
         const searchableText = [
-          fullName(node.user),
+          fullName(node),
           getId(node),
           node.primaryCode?.code,
           partnerTypeLabel(node.influencerType),
@@ -1613,10 +1610,10 @@ const ReferralCommerce = () => {
         }}
       >
         <div className="truncate text-sm font-medium text-gray-800">
-          {fullName(influencer.user)}
+          {fullName(influencer)}
         </div>
         <div className="truncate text-xs text-gray-500">
-          {influencer.user?.email || "Email not available"}
+          {referralPartnerIdentity(influencer).contact}
         </div>
       </button>
     );
@@ -1777,6 +1774,7 @@ const ReferralCommerce = () => {
             getReferralInfluencers({
               ...query,
               ...paginations.influencers,
+              ...(filters.page ? { page: filters.page } : {}),
               ...(partnerRole ? { influencerType: partnerRole } : {}),
             }),
             "influencer-management",
@@ -2454,10 +2452,10 @@ const ReferralCommerce = () => {
     influencer: (
       <div className="min-w-0">
         <div className="truncate font-medium text-gray-900">
-          {fullName(item.user)}
+          {fullName(item)}
         </div>
         <div className="truncate text-xs text-gray-500">
-          {item.user?.email || "Linked account"}
+          {referralPartnerIdentity(item).contact}
         </div>
       </div>
     ),
@@ -2545,6 +2543,7 @@ const ReferralCommerce = () => {
       />
     ),
     actions: (
+      <div className="flex items-center gap-2">
       <TransparentButton
         type="button"
         className="inline-flex items-center justify-center gap-1 whitespace-nowrap !min-h-0 !px-2 !py-1.5 text-[11px] font-semibold leading-4"
@@ -2554,7 +2553,7 @@ const ReferralCommerce = () => {
             state: { influencer: item },
           });
         }}
-        aria-label={`View details for ${fullName(item.user)}`}
+        aria-label={`View details for ${fullName(item)}`}
         label={
           <>
             <Eye aria-hidden="true" size={13} />
@@ -2562,6 +2561,15 @@ const ReferralCommerce = () => {
           </>
         }
       />
+      <PermissionGuard module="referral" action="delete">
+        <button type="button" disabled={deletingPartner}
+          className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-md border border-red-300 px-2 py-1.5 text-[11px] font-semibold leading-4 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+          aria-label={`Permanently delete ${fullName(item)}`}
+          onClick={(event) => { event.stopPropagation(); setDeletePartner(item); }}>
+          <Trash2 aria-hidden="true" size={13} /> Delete
+        </button>
+      </PermissionGuard>
+      </div>
     ),
   }));
 
@@ -2852,7 +2860,7 @@ const ReferralCommerce = () => {
                     ? "border-gray-600 bg-gray-600 text-white"
                     : "border-gray-400 bg-white text-gray-600 hover:border-gray-600"
                 }`}
-                aria-label={`${isExpanded ? "Collapse" : "Expand"} ${fullName(node.user)}`}
+                aria-label={`${isExpanded ? "Collapse" : "Expand"} ${fullName(node)}`}
               >
                 {isExpanded ? "−" : "+"}
               </button>
@@ -2868,7 +2876,7 @@ const ReferralCommerce = () => {
                     : "text-sm font-medium text-gray-700"
                 }`}
               >
-                {fullName(node.user)}
+                {fullName(node)}
               </span>
               <span className="font-mono text-xs text-gray-500">
                 Profile {shortId(getId(node))}
@@ -3716,7 +3724,7 @@ const ReferralCommerce = () => {
             id,
             {
               value: id,
-              label: influencer ? fullName(influencer.user) : shortId(id),
+              label: influencer ? fullName(influencer) : shortId(id),
             },
           ];
         }),
@@ -3990,6 +3998,32 @@ const ReferralCommerce = () => {
         noteLabel="Note"
         notePlaceholder="Add a note before opening the partner portal..."
         submitText="Open Portal"
+      />
+      <VerificationDecisionModal
+        isOpen={Boolean(deletePartner)}
+        onClose={() => { if (!deletingPartner) setDeletePartner(null); }}
+        title={`Permanently delete ${fullName(deletePartner || {})}?`}
+        description="This removes the dedicated influencer account and its owned referral records permanently. Customer purchase orders are preserved. Linked partners, shared commission records, or unresolved withdrawals must be resolved before deletion."
+        showNoteField noteRequired noteLabel="Deletion reason" notePlaceholder="Explain why this referral partner is being permanently deleted"
+        defaultDecision="delete" submitText={deletingPartner ? "Deleting..." : "Permanently delete"}
+        onSubmit={async (decision, reason) => {
+          if (!can("referral", "delete")) throw new Error("You do not have permission to delete referral partners.");
+          if (deletingPartner) return;
+          if (reason.trim().length < 3 || reason.length > 1000) throw new Error("Enter a deletion reason between 3 and 1000 characters.");
+          setDeletingPartner(true);
+          try {
+            await axiosPrivate.delete(ENDPOINTS.referral.deleteInfluencer(getId(deletePartner)), {
+              data: { confirmPermanentDelete: true, reason: reason.trim() },
+            });
+          } catch (error) {
+            throw new Error(error?.response?.data?.error?.message || error?.response?.data?.message || error?.message || "Unable to delete referral partner.");
+          } finally { setDeletingPartner(false); }
+          setDeletePartner(null);
+          toast.success("Referral partner permanently deleted");
+          setPaginations((previous) => ({ ...previous, influencers: { ...previous.influencers, page: 1 } }));
+          try { await refreshActive({ page: 1 }); }
+          catch { toast.error("The account was deleted. Refresh the table to reload the latest list."); }
+        }}
       />
 
       {hasListFilters &&
@@ -4385,7 +4419,7 @@ const ReferralCommerce = () => {
                 <FormSelectGroup
                   label="Growth Partner"
                   options={parentOptions.map((parent) => ({
-                    label: `${fullName(parent.user)} - ${
+                    label: `${fullName(parent)} - ${
                       parent.primaryCode?.code || getId(parent)
                     }`,
                     value: String(getId(parent)),
@@ -4393,7 +4427,7 @@ const ReferralCommerce = () => {
                   value={
                     parentOptions
                       .map((parent) => ({
-                        label: `${fullName(parent.user)} - ${
+                        label: `${fullName(parent)} - ${
                           parent.primaryCode?.code || getId(parent)
                         }`,
                         value: String(getId(parent)),
@@ -4537,13 +4571,13 @@ const ReferralCommerce = () => {
                   <FormSelectGroup
                     label="Referral Partner"
                     options={influencers.map((item) => ({
-                      label: `${fullName(item.user)} - ${getId(item)}`,
+                      label: `${fullName(item)} - ${getId(item)}`,
                       value: String(getId(item)),
                     }))}
                     value={
                       influencers
                         .map((item) => ({
-                          label: `${fullName(item.user)} - ${getId(item)}`,
+                          label: `${fullName(item)} - ${getId(item)}`,
                           value: String(getId(item)),
                         }))
                         .find(

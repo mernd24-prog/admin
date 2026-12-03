@@ -948,6 +948,7 @@ const ACTION_ICONS = {
   kyc_reject: <FiXCircle size={14} />,
   bank_verify: <FiCheckCircle size={14} />,
   bank_reject: <FiXCircle size={14} />,
+  bank_approve: <FiCheckCircle size={14} />,
   org_approve: <FiCheckCircle size={14} />,
   golive_approve: <FiActivity size={14} />,
   golive_revoke: <FiAlertTriangle size={14} />,
@@ -965,6 +966,8 @@ const getOrgContextActions = (organization) => {
   const normalizedBankStatus = bankVerificationStatus || "not_submitted";
   const kycOk = normalizedKycStatus === "verified";
   const bankOk = normalizedBankStatus === "verified";
+  const bankEvidence = organization.metadata?.bankVerification;
+  const bankApproval = organization.metadata?.bankAdminApproval;
   const canRejectKyc = ![
     "not_submitted",
     "rejected",
@@ -1010,10 +1013,12 @@ const getOrgContextActions = (organization) => {
     });
   }
 
-  if (kycOk && !bankOk) {
+  const bankNeedsApproval = !bankOk ||
+    (bankEvidence?.id ? bankApproval?.verificationId !== bankEvidence.id : !approved);
+  if (canRejectBank && bankNeedsApproval) {
     acts.push({
-      id: "bank_verify",
-      label: "Verify Bank",
+      id: "bank_approve",
+      label: "Approve Bank",
       cls: "green",
       payload: { bankVerificationStatus: "verified" },
     });

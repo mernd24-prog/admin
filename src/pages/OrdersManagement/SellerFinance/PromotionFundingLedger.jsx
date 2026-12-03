@@ -247,7 +247,7 @@ const PromotionFundingLedger = () => {
                 {truncateToWordBoundary(productName)}
               </span>
 
-              <span className="text-xs text-gray-500">SKU: {productSku}</span>
+              <span className="text-xs text-gray-500">{productSku}</span>
             </div>
           );
         },

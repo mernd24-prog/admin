@@ -58,7 +58,6 @@ const REGISTERS = [
   ["tcs-tds", "TCS / TDS"],
   ["razorpay", "Razorpay Reconciliation"],
 ];
-const BASIS_OPTIONS = [{ label: "Order cohort / event dates", value: "order_date" }];
 const PROVIDER_OPTIONS = ["razorpay", "cod", "wallet"].map((value) => ({
   label: value.toUpperCase(),
   value,
@@ -81,9 +80,6 @@ const CARDS = [
   ["netMerchandiseValue", "Net merchandise value", MdAssessment],
   ["customerInvoiceValue", "Customer invoice value", MdReceiptLong],
   ["customerCollections", "Customer collections", MdPayments],
-  ["razorpayCaptured", "Razorpay captured", MdPayments],
-  ["razorpaySettled", "Razorpay settled", MdPayments],
-  ["razorpayFeesAndGst", "Razorpay fees + GST", MdReceiptLong],
   ["codOutstanding", "COD outstanding", MdPayments],
   ["refundsCompleted", "Refunds completed", MdReceiptLong],
   ["refundsPending", "Refunds pending / failed", MdWarningAmber],
@@ -98,9 +94,9 @@ const unwrap = (response) => response?.data?.data ?? response?.data ?? {};
 const dateTime = (value) =>
   value
     ? new Date(value).toLocaleString("en-IN", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      })
+      dateStyle: "medium",
+      timeStyle: "short",
+    })
     : "N/A";
 const money = (value, row) => financeMoney(value, row?.currency || "INR");
 const OrganizationLink = ({ row, seller }) =>
@@ -177,11 +173,26 @@ export default function CaFinanceAnalytics() {
     filters.sellerId,
     filters.organizationId,
   ]);
-  const [activeAnalyticsTab, setActiveAnalyticsTab] = useState("trends");
+  const [activeAnalyticsTab, setActiveAnalyticsTab] = useState("overview");
+
+  const [checksPage, setChecksPage] = useState(1);
+  const [checksPageSize, setChecksPageSize] = useState(5);
+  const [checksSearch, setChecksSearch] = useState("");
+  const filteredChecks = checks.filter((check) =>
+    `${check.label} ${check.state} ${check.reason || ""}`
+      .toLowerCase()
+      .includes(checksSearch.toLowerCase().trim()),
+  );
+  const visibleChecksPage = Math.min(
+    checksPage,
+    Math.max(1, Math.ceil(filteredChecks.length / checksPageSize)),
+  );
 
   const analyticsTabs = [
+    { value: "overview", label: "Overview" },
     { value: "trends", label: "Daily Orders and Net Product Sales" },
     { value: "reconciliation", label: "Reconciliation Checks" },
+    { value: "registers", label: "Registers" },
   ];
 
   const loadOverview = useCallback(async () => {
@@ -279,14 +290,6 @@ export default function CaFinanceAnalytics() {
       status: "",
       offset: 0,
     }));
-  const activeFilters = [
-    filters.fromDate || filters.toDate,
-    filters.basis !== "order_date",
-    filters.sellerId,
-    filters.organizationId,
-    filters.provider,
-    filters.status,
-  ].filter(Boolean).length;
   const refreshing = overviewLoading || tableLoading;
   const importFile = async (event) => {
     const file = event.target.files?.[0];
@@ -350,19 +353,19 @@ export default function CaFinanceAnalytics() {
       seller
         ? []
         : [
-            {
-              key: "seller_id",
-              label: "Seller",
-              render: (_, row) => <SellerIdentity row={row} />,
-            },
-            {
-              key: "organization_id",
-              label: "Organization",
-              render: (_, row) => (
-                <OrganizationLink row={row} seller={seller} />
-              ),
-            },
-          ],
+          {
+            key: "seller_id",
+            label: "Seller",
+            render: (_, row) => <SellerIdentity row={row} />,
+          },
+          {
+            key: "organization_id",
+            label: "Organization",
+            render: (_, row) => (
+              <OrganizationLink row={row} seller={seller} />
+            ),
+          },
+        ],
     [seller],
   );
   const columnMap = useMemo(
@@ -445,7 +448,11 @@ export default function CaFinanceAnalytics() {
         },
         ...identities,
         { key: "gross_amount", label: "Original gross", render: money },
-        { key: "refund_amount", label: "Seller payout reversal", render: money },
+        {
+          key: "refund_amount",
+          label: "Seller payout reversal",
+          render: money,
+        },
         { key: "net_amount", label: "Remaining payable", render: money },
         {
           key: "status",
@@ -578,45 +585,37 @@ export default function CaFinanceAnalytics() {
   ];
   const filterFields = [
     ...dateRangeFields,
-    {
-      key: "basis",
-      label: "Accounting basis",
-      type: "select",
-      options: BASIS_OPTIONS,
-      isSearchable: false,
-      isClearable: true,
-    },
     ...(!seller
       ? [
-          {
-            key: "sellerId",
-            label: "Seller",
-            type: "select",
-            options: sellerOptions,
-            placeholder: "All sellers",
-          },
-          {
-            key: "organizationId",
-            label: "Organization",
-            type: "select",
-            options: organizationOptions,
-            placeholder: filters.sellerId
-              ? "All organizations"
-              : "Select seller first",
-            isDisabled: !filters.sellerId,
-          },
-        ]
+        {
+          key: "sellerId",
+          label: "Seller",
+          type: "select",
+          options: sellerOptions,
+          placeholder: "All sellers",
+        },
+        {
+          key: "organizationId",
+          label: "Organization",
+          type: "select",
+          options: organizationOptions,
+          placeholder: filters.sellerId
+            ? "All organizations"
+            : "Select seller first",
+          isDisabled: !filters.sellerId,
+        },
+      ]
       : []),
     ...(register === "collections"
       ? [
-          {
-            key: "provider",
-            label: "Provider",
-            type: "select",
-            options: PROVIDER_OPTIONS,
-            placeholder: "All providers",
-          },
-        ]
+        {
+          key: "provider",
+          label: "Provider",
+          type: "select",
+          options: PROVIDER_OPTIONS,
+          placeholder: "All providers",
+        },
+      ]
       : []),
     {
       key: "status",
@@ -711,41 +710,68 @@ export default function CaFinanceAnalytics() {
           </>
         }
       />
-      <section className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {CARDS.filter(
-          ([key]) =>
-            !(
-              seller && ["platformRevenue", "outputGstLiability"].includes(key)
-            ),
-        ).map(([key, label, Icon, count]) => {
-          const value = summary.cards?.[key];
-          return (
-            <SummaryCard
-              key={key}
-              title={label}
-              value={
-                value == null
-                  ? "Unavailable"
-                  : count
-                    ? Number(value || 0).toLocaleString("en-IN")
-                    : financeMoney(value)
-              }
-              description={
-                value == null ? summary.unavailableReasons?.[key] || "Awaiting verified source data" : undefined
-              }
-              icon={<Icon size={18} />}
-              loading={overviewLoading}
-            />
-          );
-        })}
-      </section>
-      <section className="space-y-4 mb-4">
+      <div className="mb-4">
         <Tabs
           tabs={analyticsTabs}
           activeTab={activeAnalyticsTab}
           onChange={setActiveAnalyticsTab}
         />
-
+      </div>
+      <div className="mb-4">
+        <FilterBar
+          filters={filterFields.filter(
+            (field) =>
+              activeAnalyticsTab === "registers" ||
+              !["provider", "status"].includes(field.key),
+          )}
+          values={filters}
+          onChange={updateFilter}
+          onClear={resetFilters}
+          loading={refreshing}
+          gridClassName="xl:grid-cols-[repeat(auto-fit,225px)]"
+        />
+        <p className="mt-2 text-xs text-[var(--admin-muted)]">
+          Date filters use the order date for sales, payment creation date for
+          collections, invoice issue date for GST, and payout creation date for
+          payouts. Other registers use their record creation date; Razorpay
+          records use the provider transaction date.
+        </p>
+      </div>
+      {activeAnalyticsTab === "overview" && (
+        <section className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          {CARDS.filter(
+            ([key]) =>
+              !(
+                seller &&
+                ["platformRevenue", "outputGstLiability"].includes(key)
+              ),
+          ).map(([key, label, Icon, count]) => {
+            const value = summary.cards?.[key];
+            return (
+              <SummaryCard
+                key={key}
+                title={label}
+                value={
+                  value == null
+                    ? "Unavailable"
+                    : count
+                      ? Number(value || 0).toLocaleString("en-IN")
+                      : financeMoney(value)
+                }
+                description={
+                  value == null
+                    ? summary.unavailableReasons?.[key] ||
+                    "Awaiting verified source data"
+                    : undefined
+                }
+                icon={<Icon size={18} />}
+                loading={overviewLoading}
+              />
+            );
+          })}
+        </section>
+      )}
+      <section className="space-y-4 mb-4">
         {activeAnalyticsTab === "trends" && (
           <div className="admin-card bg-white p-4">
             <h2 className="text-sm font-bold text-[var(--admin-ink)]">
@@ -795,103 +821,128 @@ export default function CaFinanceAnalytics() {
               Matched, warning, mismatch, or unavailable.
             </p>
 
-            <div className="mt-3 space-y-2">
-              {checks.map((check) => (
-                <div
-                  key={check.id}
-                  className="rounded-md border border-[var(--admin-line)] p-3"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="text-xs font-semibold text-[var(--admin-ink)]">
-                      {check.label}
-                    </span>
-
-                    <StatusBadge status={check.state} label={check.state} dot />
-                  </div>
-
-                  {check.variance !== null && (
-                    <p className="mt-1 text-xs text-[var(--admin-muted)]">
-                      Variance: {financeMoney(check.variance)}
-                    </p>
-                  )}
-
-                  {check.reason && (
-                    <p className="mt-1 text-xs text-amber-700">
-                      {check.reason}
-                    </p>
-                  )}
-                </div>
-              ))}
+            <div className="mt-3">
+              <DataTable
+                columns={[
+                  { key: "label", label: "Check" },
+                  {
+                    key: "expected",
+                    label: "Expected",
+                    render: (value) =>
+                      value == null ? "—" : financeMoney(value),
+                  },
+                  {
+                    key: "actual",
+                    label: "Recorded",
+                    render: (value) =>
+                      value == null ? "—" : financeMoney(value),
+                  },
+                  {
+                    key: "variance",
+                    label: "Difference",
+                    render: (value) =>
+                      value == null ? "—" : financeMoney(value),
+                  },
+                  {
+                    key: "state",
+                    label: "Status",
+                    render: (value) => (
+                      <StatusBadge status={value} label={value} dot />
+                    ),
+                  },
+                  {
+                    key: "reason",
+                    label: "Details",
+                    render: (value) => value || "—",
+                  },
+                ]}
+                data={filteredChecks.slice(
+                  (visibleChecksPage - 1) * checksPageSize,
+                  visibleChecksPage * checksPageSize,
+                )}
+                rowKey="id"
+                loading={overviewLoading}
+                totalCount={filteredChecks.length}
+                page={visibleChecksPage}
+                pageSize={checksPageSize}
+                pageSizeOptions={[5, 10, 20]}
+                onPageChange={setChecksPage}
+                onPageSizeChange={(size) => {
+                  setChecksPageSize(size);
+                  setChecksPage(1);
+                }}
+                onSearch={(value) => {
+                  setChecksSearch(value);
+                  setChecksPage(1);
+                }}
+                searchPlaceholder="Search checks, status or details"
+                emptyText="No reconciliation checks match."
+              />
             </div>
           </div>
         )}
       </section>
-      <div className="mb-4">
-        <Tabs
-          tabs={REGISTERS.filter(
-            ([key]) => !(seller && key === "razorpay"),
-          ).map(([key, label]) => ({
-            value: key,
-            label,
-          }))}
-          activeTab={register}
-          onChange={(key) => {
-            if (key === register) return;
+      {activeAnalyticsTab === "registers" && (
+        <>
+          <div className="mb-4">
+            <Tabs
+              tabs={REGISTERS.filter(
+                ([key]) => !(seller && key === "razorpay"),
+              ).map(([key, label]) => ({
+                value: key,
+                label,
+              }))}
+              activeTab={register}
+              onChange={(key) => {
+                if (key === register) return;
 
-            setRegister(key);
-            setFilters((current) => {
-              if (
-                current.offset === 0 &&
-                current.search === "" &&
-                current.status === "" &&
-                current.provider === ""
-              ) {
-                return current;
-              }
-              return {
-                ...current,
-                offset: 0,
-                search: "",
-                status: "",
-                provider: "",
-              };
-            });
-          }}
-        />
-      </div>
-      <DataTable
-        columns={columnMap[register]}
-        data={registerData.rows || []}
-        loading={tableLoading}
-        totalCount={registerData.total || 0}
-        page={Math.floor(filters.offset / filters.limit) + 1}
-        pageSize={filters.limit}
-        onPageChange={(page) =>
-          setFilters((c) => ({ ...c, offset: (page - 1) * c.limit }))
-        }
-        onPageSizeChange={(limit) =>
-          setFilters((c) => ({ ...c, limit, offset: 0 }))
-        }
-        rowKey={(row) =>
-          row.id || row.payment_id || `${row.order_id}-${row.created_at}`
-        }
-        onRefresh={loadRegister}
-        onSearch={(search) => setFilters((c) => ({ ...c, search, offset: 0 }))}
-        searchPlaceholder="Search reference, order, seller or UTR"
-        emptyText="No finance records match the active filters."
-        rowActions={rowActions}
-        filterBar={
-          <FilterBar
-            filters={filterFields}
-            values={filters}
-            onChange={updateFilter}
-            onClear={resetFilters}
+                setRegister(key);
+                setFilters((current) => {
+                  if (
+                    current.offset === 0 &&
+                    current.search === "" &&
+                    current.status === "" &&
+                    current.provider === ""
+                  ) {
+                    return current;
+                  }
+                  return {
+                    ...current,
+                    offset: 0,
+                    search: "",
+                    status: "",
+                    provider: "",
+                  };
+                });
+              }}
+            />
+          </div>
+          <DataTable
+            columns={columnMap[register]}
+            data={registerData.rows || []}
             loading={tableLoading}
-            activeCount={activeFilters}
-            gridClassName="xl:grid-cols-[repeat(auto-fit,225px)]"
+            totalCount={registerData.total || 0}
+            page={Math.floor(filters.offset / filters.limit) + 1}
+            pageSize={filters.limit}
+            onPageChange={(page) =>
+              setFilters((c) => ({ ...c, offset: (page - 1) * c.limit }))
+            }
+            onPageSizeChange={(limit) =>
+              setFilters((c) => ({ ...c, limit, offset: 0 }))
+            }
+            rowKey={(row) =>
+              row.id || row.payment_id || `${row.order_id}-${row.created_at}`
+            }
+            onRefresh={loadRegister}
+            onSearch={(search) =>
+              setFilters((c) => ({ ...c, search, offset: 0 }))
+            }
+            searchPlaceholder="Search reference, order, seller or UTR"
+            emptyText="No finance records match the active filters."
+            rowActions={rowActions}
           />
-        }
-      />
+        </>
+      )}
     </div>
   );
 }

@@ -21,6 +21,7 @@ import { apiRequest } from "../../_helpers/apiConfig";
 import { dropdownApi } from "../../_helpers/dropdownApi";
 import { ENDPOINTS } from "../../_helpers/endpoints";
 import { getStoredRole, normalizeRole } from "../../_helpers/authStorage";
+import VerificationDecisionModal from "../../components/Seller/VerificationDecisionModal";
 
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[A-Z0-9]{3}$/;
@@ -556,9 +557,12 @@ const OrganizationDetailModal = ({ open, organization, sellers = [], onClose }) 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <DetailField label="Bank Name" value={organization.bankDetails?.bankName} />
                 <DetailField label="Account Holder" value={organization.bankDetails?.accountHolderName} />
-                <DetailField label="Account Number" value={organization.bankDetails?.accountNumber} mono />
+                <DetailField label="Account Number" value={organization.bankDetails?.accountNumber ? `•••• ${organization.bankDetails.accountNumber.slice(-4)}` : ""} mono />
                 <DetailField label="IFSC" value={organization.bankDetails?.ifscCode} mono />
                 <DetailField label="Branch" value={organization.bankDetails?.branchName} />
+                <DetailField label="Provider verification" value={labelize(organization.metadata?.bankVerification?.status || "not_submitted")} />
+                <DetailField label="Bank beneficiary" value={organization.metadata?.bankVerification?.beneficiaryName} />
+                <DetailField label="Verification message" value={organization.metadata?.bankVerification?.message} />
               </div>
             </section>
 
@@ -1173,28 +1177,40 @@ const SellerOrganizations = () => {
     );
   };
 
-  const approveBank = (organization) => {
-    applyStatus(
-      organization,
-      {
-        bankVerificationStatus: "verified",
-        notes: "Bank approved from organization management",
-      },
-      "Organization bank account verified",
-    );
+  const [bankReviewOrganization, setBankReviewOrganization] = useState(null);
+  const approveBank = (organization) => setBankReviewOrganization(organization);
+  const submitBankReview = async (action, note, reference) => {
+    const organization = bankReviewOrganization;
+    if (action === "approve_checked") {
+      await apiRequest(
+        "PATCH",
+        ENDPOINTS.sellerOrganizations.status(organization.sellerId, organization.id || organization.organizationId),
+        { bankVerificationStatus: "verified", notes: note },
+      );
+      toast.success("Bank details approved");
+      await loadOrganizations();
+      return;
+    }
+    await apiRequest("POST", `/sellers/${organization.sellerId}/bank/review`, {
+      organizationId: organization.id || organization.organizationId, action,
+      ...(note ? { note } : {}),
+      ...(reference ? { [action === "recover_contact" ? "contactId" : action === "recover_fund_account" ? "fundAccountId" : "validationId"]: reference } : {}),
+    });
+    toast.success("Bank verification updated");
+    await loadOrganizations();
   };
 
   const approveOrganization = (organization) => {
+    const staticBankCheck = organization.metadata?.bankVerification?.mode === "static";
     applyStatus(
       organization,
       {
         kycStatus: "verified",
-        bankVerificationStatus: "verified",
         approvalStatus: "approved",
-        goLiveStatus: "live",
+        ...(staticBankCheck ? {} : { goLiveStatus: "live" }),
         notes: "Organization approved for selling from organization management",
       },
-      "Organization approved for selling",
+      staticBankCheck ? "Organization approved for dashboard access" : "Organization approved for selling",
     );
   };
 
@@ -1432,7 +1448,7 @@ const SellerOrganizations = () => {
 	                            type="button"
 	                            className="rounded-md bg-[#208a3c] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#176b2e] disabled:cursor-not-allowed disabled:opacity-50"
 	                            onClick={() => approveOrganization(organization)}
-	                            disabled={submitting || canOperate}
+                            disabled={submitting || canOperate || organization.bankVerificationStatus !== "verified"}
 	                          >
 	                            Approve
 	                          </button>
@@ -1444,11 +1460,11 @@ const SellerOrganizations = () => {
 	                            disabled={submitting || organization.kycStatus === "verified"}
 	                          />
 	                          <IconButton
-	                            title="Verify Bank"
+                            title="Review bank verification"
 	                            icon={<MdAccountBalance size={18} />}
 	                            tone="green"
 	                            onClick={() => approveBank(organization)}
-	                            disabled={submitting || organization.kycStatus !== "verified" || organization.bankVerificationStatus === "verified"}
+                            disabled={submitting || (organization.bankVerificationStatus === "verified" && organization.metadata?.bankVerification?.status === "verified" && organization.metadata?.bankVerification?.mode === "live")}
 	                          />
 	                          <IconButton
 	                            title="Approve Go Live"
@@ -1482,6 +1498,20 @@ const SellerOrganizations = () => {
         </div>
       </section>
 
+      <VerificationDecisionModal isOpen={Boolean(bankReviewOrganization)} onClose={() => setBankReviewOrganization(null)}
+        title="Review bank verification" decisionLabel="Action" defaultDecision="sync"
+        description="Recover existing provider records after a lost response. Recovery checks the saved organization and bank destination; it does not create another validation or send a payout. After recovery, the seller can retry verification."
+        options={[{ value: "sync", label: "Sync provider verification" }, { value: "approve_checked", label: "Approve checked bank details" }, { value: "manual_approve", label: "Approve uploaded bank proof after review" }, { value: "approve_name_mismatch", label: "Approve beneficiary name mismatch after ownership review" },
+          { value: "recover_contact", label: "Recover interrupted contact creation" },
+          { value: "recover_fund_account", label: "Recover interrupted fund account creation" },
+          { value: "reset_attempts", label: "Allow retry after confirmed failure" }]}
+        rejectionValue="approve_name_mismatch" rejectionValues={["approve_checked", "manual_approve", "recover_contact", "recover_fund_account", "reset_attempts"]}
+        rejectionLabel="Review / reconciliation note (at least 10 characters)"
+        referenceLabel="Provider validation ID (optional, for a lost response)" referencePlaceholder="fav_..."
+        referenceOptions={{ recover_contact: { label: "Existing provider contact ID", placeholder: "cont_...", required: true },
+          recover_fund_account: { label: "Existing provider fund account ID", placeholder: "fa_...", required: true },
+          reset_attempts: { label: "" }, approve_checked: { label: "" }, manual_approve: { label: "" }, approve_name_mismatch: { label: "" } }}
+        onSubmit={submitBankReview} submitText="Update verification" />
       <OrganizationModal
         open={modal.open}
         mode={modal.mode}

@@ -2185,7 +2185,7 @@ const Returns = () => {
             });
           }
 
-          if (!isSeller && row.status === "refund_failed") {
+          if (!isSeller && row.status === "refund_failed" && row.refund?.status !== "manual_review") {
             actions.push({
               label: "Retry Refund",
               icon: (
@@ -2204,7 +2204,7 @@ const Returns = () => {
           if (
             !isSeller &&
             ["refund_pending", "refund_failed"].includes(row.status) &&
-            row.refund?.providerRefundId
+            (row.refund?.providerRefundId || row.refund?.status === "manual_review" || row.refund?.attempts?.some((attempt) => attempt.metadata?.idempotentProviderSubmission))
           ) {
             actions.push({
               label: "Sync Refund Status",

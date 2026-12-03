@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { MdClose, MdChevronLeft, MdChevronRight } from "react-icons/md";
+import { normalizeImageList } from "../../_helpers/productMedia";
 
 const ImageViewer = ({
   imageUrl,
@@ -10,18 +11,13 @@ const ImageViewer = ({
   onIndexChange,
 }) => {
   const imageList = useMemo(() => {
-    if (Array.isArray(images) && images.length > 0) {
-      return images.filter(Boolean);
-    }
-    if (imageUrl) {
-      return [imageUrl];
-    }
-    return [];
+    return normalizeImageList(images, imageUrl);
   }, [images, imageUrl]);
 
   const [activeIndex, setActiveIndex] = useState(
     currentIndex ?? initialIndex ?? 0,
   );
+  const [failedImages, setFailedImages] = useState(() => new Set());
 
   useEffect(() => {
     if (currentIndex !== undefined) {
@@ -115,11 +111,21 @@ const ImageViewer = ({
           )}
 
           {/* Main Image */}
-          <img
-            src={currentImg}
-            alt={`Preview ${safeIndex + 1}`}
-            className="max-h-[75vh] max-w-full object-contain rounded-lg shadow-2xl transition-transform duration-200"
-          />
+          {failedImages.has(currentImg) ? (
+            <p role="status" className="p-6 text-center text-white">
+              This image is unavailable.{" "}
+              {hasMultiple ? "Use the arrows to view other images." : ""}
+            </p>
+          ) : (
+            <img
+              src={currentImg}
+              onError={() =>
+                setFailedImages((previous) => new Set(previous).add(currentImg))
+              }
+              alt={`Preview ${safeIndex + 1}`}
+              className="max-h-[75vh] max-w-full object-contain rounded-lg shadow-2xl transition-transform duration-200"
+            />
+          )}
 
           {/* Right Arrow button */}
           {hasMultiple && (
@@ -141,6 +147,7 @@ const ImageViewer = ({
               <button
                 type="button"
                 key={idx}
+                aria-label={`View image ${idx + 1}`}
                 onClick={() => {
                   setActiveIndex(idx);
                   onIndexChange?.(idx);
@@ -151,11 +158,18 @@ const ImageViewer = ({
                     : "border-white/20 opacity-60 hover:opacity-90 bg-white/5"
                 }`}
               >
-                <img
-                  src={img}
-                  alt={`Thumbnail ${idx + 1}`}
-                  className="h-full w-full object-cover"
-                />
+                {failedImages.has(img) ? (
+                  <span className="text-xs text-white">Unavailable</span>
+                ) : (
+                  <img
+                    src={img}
+                    onError={() =>
+                      setFailedImages((previous) => new Set(previous).add(img))
+                    }
+                    alt={`Thumbnail ${idx + 1}`}
+                    className="h-full w-full object-cover"
+                  />
+                )}
               </button>
             ))}
           </div>

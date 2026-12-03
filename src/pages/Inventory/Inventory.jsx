@@ -1,3 +1,4 @@
+import { getProductImages } from "../../_helpers/productMedia";
 import React, {
   useCallback,
   useEffect,
@@ -194,21 +195,9 @@ const numberCell = (value, className = "") => (
 
 const firstImage = (row = {}) => row.image || "";
 
-const getVariantImage = (variant = {}) => {
-  if (Array.isArray(variant.images) && variant.images.length > 0) {
-    return variant.images.filter(Boolean)[0] || "";
-  }
+const getVariantImage = (variant = {}) => getProductImages(variant)[0] || "";
 
-  return variant.image || "";
-};
-
-const getVariantImagesList = (variant = {}) => {
-  if (Array.isArray(variant.images) && variant.images.length > 0) {
-    return variant.images.filter(Boolean);
-  }
-
-  return variant.image ? [variant.image] : [];
-};
+const getVariantImagesList = (variant = {}) => getProductImages(variant);
 
 const variantTitle = (row = {}) => (
   <div className="min-w-[160px]">
