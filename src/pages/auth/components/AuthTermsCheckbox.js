@@ -24,9 +24,29 @@ const AuthTermsCheckbox = ({ checked, onChange, className = "" }) => (
           className="hover:underline"
           onClick={(e) => e.stopPropagation()}
         >
-          Terms
+          Terms,
         </a>
-        {", Privacy Policy and Cancellation Policies."}
+        <a
+          href="https://staging.samglobal1.com/privacy-policy"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="hover:underline"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {" "}
+          Privacy Policy,
+        </a>
+
+        <a
+          href="https://staging.samglobal1.com/refund-policy"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="hover:underline"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {" "}
+          Cancellation Policies
+        </a>
       </span>
     </span>
   </label>

@@ -6,6 +6,7 @@ import {
   SellerIdentity,
   PageHeader,
   StatusBadge,
+  FilterBar,
 } from "../../../components/Shared";
 import { axiosPrivate as axiosProvider } from "../../../_helpers/axiosProvider";
 import { ENDPOINTS } from "../../../_helpers/endpoints";
@@ -49,6 +50,23 @@ export default function CodCollections() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [sellerMap, setSellerMap] = useState({});
   const [totalCount, setTotalCount] = useState(0);
+  const [filters, setFilters] = useState({
+    sellerId: "",
+  });
+
+  const FILTER_FIELDS = [
+    {
+      key: "sellerId",
+      type: "asyncDropdown",
+      label: "Seller",
+      width: "w-64",
+      load: (search) =>
+        dropdownApi.getSellers({
+          keyWord: search,
+          limit: 100,
+        }),
+    },
+  ];
 
   const load = useCallback(
     async (page = pagination.page, pageSize = pagination.pageSize) => {
@@ -57,7 +75,13 @@ export default function CodCollections() {
 
         const response = await axiosProvider.get(
           ENDPOINTS.payments.codCollections,
-          { params: { page, limit: pageSize } },
+          {
+            params: {
+              page,
+              limit: pageSize,
+              sellerId: filters.sellerId || undefined,
+            },
+          },
         );
 
         const result = unwrapList(response);
@@ -72,7 +96,7 @@ export default function CodCollections() {
         setLoading(false);
       }
     },
-    [pagination.page, pagination.pageSize],
+    [pagination.page, pagination.pageSize, filters.sellerId],
   );
 
   useEffect(() => {
@@ -135,6 +159,7 @@ export default function CodCollections() {
             page: 1,
             limit: totalCount,
             offset: 0,
+            sellerId: filters.sellerId || undefined,
           },
         },
       );
@@ -216,7 +241,7 @@ export default function CodCollections() {
     } finally {
       setExportLoading(false);
     }
-  }, [totalCount, sellerMap]);
+  }, [totalCount, sellerMap, filters.sellerId]);
 
   const columns = useMemo(
     () => [
@@ -289,7 +314,7 @@ export default function CodCollections() {
     <div>
       <PageHeader
         title="COD Collections"
-        subtitle="Each row belongs to one seller shipment. Seller-held cash includes that seller's allocated customer payment and charges, and is recovered through seller earnings."
+        subtitle="Seller-held cash includes allocated customer payments and charges, recoverable from seller earnings."
         breadcrumbs={[
           { label: "Payments & Finance" },
           { label: "COD Collections" },
@@ -315,6 +340,31 @@ export default function CodCollections() {
             page: 1,
           }));
         }}
+        filterBar={
+          <FilterBar
+            filters={FILTER_FIELDS}
+            values={filters}
+            onChange={(key, value) => {
+              setFilters((current) => ({
+                ...current,
+                [key]: value,
+              }));
+
+              setPagination((current) => ({
+                ...current,
+                page: 1,
+              }));
+            }}
+            onClear={() => {
+              setFilters({ sellerId: "" });
+              setPagination((current) => ({
+                ...current,
+                page: 1,
+              }));
+            }}
+            loading={loading}
+          />
+        }
         onSort={() => {}}
         onRefresh={() => setRefreshKey((value) => value + 1)}
         requiredModule="payments"

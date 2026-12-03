@@ -125,7 +125,8 @@ export default function FinanceStatements() {
           <div>
             <strong>Settlement statement</strong>
             <span className="mt-1 block text-xs text-[var(--admin-muted)]">
-              Earnings, deductions, recovery, and payout movement for this period.
+              Earnings, deductions, recovery, and payout movement for this
+              period.
             </span>
           </div>
         ),
@@ -184,7 +185,7 @@ export default function FinanceStatements() {
   );
   return (
     <div className="space-y-5">
-      <Loader loading={Boolean(state.loading)} />
+      {/* <Loader loading={Boolean(state.loading)} /> */}
       <PageHeader
         title="Statements"
         subtitle="Download records of your completed payouts and financial adjustments."

@@ -1423,8 +1423,8 @@ const SellerFinance = () => {
               </div>
             )}
             {row.eligibleAt && (
-              <div className="text-[11px] text-gray-500">
-                Eligible On {formatDateTime12Hour(row.eligibleAt, "—")}
+              <div className="mt-1 text-[11px] text-gray-500">
+                Eligible On: {formatDateTime12Hour(row.eligibleAt, "—")}
               </div>
             )}
           </div>
@@ -2148,8 +2148,8 @@ const SellerFinance = () => {
                       )}
 
                       {row.eligibleAt && (
-                        <div className="text-[11px] text-gray-500">
-                          Eligible On{" "}
+                        <div className="mt-1 text-[11px] text-gray-500">
+                          Eligible On:{" "}
                           {formatDateTime12Hour(row.eligibleAt, "—")}
                         </div>
                       )}

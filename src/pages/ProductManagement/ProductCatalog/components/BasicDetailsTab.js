@@ -2797,16 +2797,15 @@ export default function BasicDetailsTab({
         submitButtonText={
           brandSubmitting
             ? "Saving..."
-            : brandLogoUploading
-              ? "Uploading..."
-              : brandSubmission._id
-                ? "Save for Approval"
-                : isSellerPanelUser
-                  ? "Submit for Approval"
-                  : "Create Brand"
+            : brandSubmission._id
+              ? "Save for Approval"
+              : isSellerPanelUser
+                ? "Submit for Approval"
+                : "Create Brand"
         }
         closeButtonText="Cancel"
-        loading={brandSubmitting || brandLogoUploading}
+        loading={brandSubmitting}
+        submitDisabled={brandLogoUploading}
         isButtonView
       >
         <div className="space-y-5">

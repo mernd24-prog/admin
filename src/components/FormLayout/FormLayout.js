@@ -67,7 +67,11 @@ const FormLayout = ({
         <div
           className={`flex w-full   max-w-[600.5px] flex-col gap-[35px] rounded-[10px] border border-[#e4dfd9] bg-white  px-4 py-[38px] opacity-100 shadow-[0_24px_44px_rgba(35,31,27,0.08)] sm:px-[36px] sm:py-[48px] ${cardClassName}`}
         >
-          <form onSubmit={onSubmit} className={` space-y-0 ${formClassName}`}>
+          <form
+            onSubmit={onSubmit}
+            noValidate
+            className={` space-y-0 ${formClassName}`}
+          >
             <div className={childrenClassName}>{children}</div>
             {buttonText && (
               <FormSubmitButton

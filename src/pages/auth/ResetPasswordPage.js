@@ -51,6 +51,7 @@ const ResetPasswordPage = () => {
             inputClassName={AUTH_INPUT_CLASS_NAME}
             labelClassName={AUTH_LABEL_CLASS_NAME}
             autoFocus
+            required
           />
 
           <PasswordInput
@@ -63,12 +64,16 @@ const ResetPasswordPage = () => {
             errorMessage={auth.formErrors.confirmNewPassword}
             inputClassName={AUTH_INPUT_CLASS_NAME}
             labelClassName={AUTH_LABEL_CLASS_NAME}
+            required
           />
 
           {auth.loginError && (
-            <div className="animate-fade-in rounded-md bg-red-50 p-2 text-[11px] leading-[15px] text-red-800">
+            <p
+              role="alert"
+              className="animate-fade-in -mt-2 text-[11px] leading-[15px] text-red-600"
+            >
               {auth.loginError}
-            </div>
+            </p>
           )}
 
           <div

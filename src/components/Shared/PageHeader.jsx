@@ -136,7 +136,10 @@ const PageHeader = ({
           </div>
 
           {subtitle && (
-            <p className="text-sm text-[var(--admin-muted)] mt-0.5" dangerouslySetInnerHTML={{ __html: subtitle }} /> 
+            <p
+              className="text-sm max-w-md text-[var(--admin-muted)] mt-0.5"
+              dangerouslySetInnerHTML={{ __html: subtitle }}
+            />
           )}
         </div>
       </div>
