@@ -264,27 +264,6 @@ export default function FinanceOverview() {
     ],
   ];
 
-  const EmptyPanel = ({
-    title = "No data found",
-    text = "No data returned for this period.",
-  }) => (
-    <div className="mx-4 my-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--admin-line)] bg-[var(--admin-surface-soft)] px-4 py-8 text-center sm:py-10">
-      <img
-        src="/Img/noData.png"
-        alt="No data"
-        className="h-24 w-24 max-w-full object-contain sm:h-32 sm:w-32"
-      />
-      <h4 className="mt-2 text-sm font-semibold text-[var(--admin-navy)]">
-        {title}
-      </h4>
-      {text && (
-        <p className="mt-1 max-w-sm text-xs leading-5 text-[var(--admin-muted)]">
-          {text}
-        </p>
-      )}
-    </div>
-  );
-
   return (
     <div className="flex flex-col gap-6 pb-4">
       <Loader loading={Boolean(state.loading)} />

@@ -58,7 +58,9 @@ const REGISTERS = [
   ["tcs-tds", "TCS / TDS"],
   ["razorpay", "Razorpay Reconciliation"],
 ];
-const BASIS_OPTIONS = [{ label: "Order cohort / event dates", value: "order_date" }];
+const BASIS_OPTIONS = [
+  { label: "Order cohort / event dates", value: "order_date" },
+];
 const PROVIDER_OPTIONS = ["razorpay", "cod", "wallet"].map((value) => ({
   label: value.toUpperCase(),
   value,
@@ -81,9 +83,9 @@ const CARDS = [
   ["netMerchandiseValue", "Net merchandise value", MdAssessment],
   ["customerInvoiceValue", "Customer invoice value", MdReceiptLong],
   ["customerCollections", "Customer collections", MdPayments],
-  ["razorpayCaptured", "Razorpay captured", MdPayments],
-  ["razorpaySettled", "Razorpay settled", MdPayments],
-  ["razorpayFeesAndGst", "Razorpay fees + GST", MdReceiptLong],
+  // ["razorpayCaptured", "Razorpay captured", MdPayments],
+  // ["razorpaySettled", "Razorpay settled", MdPayments],
+  // ["razorpayFeesAndGst", "Razorpay fees + GST", MdReceiptLong],
   ["codOutstanding", "COD outstanding", MdPayments],
   ["refundsCompleted", "Refunds completed", MdReceiptLong],
   ["refundsPending", "Refunds pending / failed", MdWarningAmber],
@@ -253,9 +255,9 @@ export default function CaFinanceAnalytics() {
         .catch(() => setSellerOptions([]));
   }, [seller]);
   useEffect(() => {
-    if (seller || !filters.sellerId) return setOrganizationOptions([]);
+    if (seller) return setOrganizationOptions([]);
     dropdownApi
-      .getSellerOrganizations(filters.sellerId)
+      .getSellerOrganizations(filters.sellerId || undefined)
       .then(setOrganizationOptions)
       .catch(() => setOrganizationOptions([]));
   }, [filters.sellerId, seller]);
@@ -445,7 +447,11 @@ export default function CaFinanceAnalytics() {
         },
         ...identities,
         { key: "gross_amount", label: "Original gross", render: money },
-        { key: "refund_amount", label: "Seller payout reversal", render: money },
+        {
+          key: "refund_amount",
+          label: "Seller payout reversal",
+          render: money,
+        },
         { key: "net_amount", label: "Remaining payable", render: money },
         {
           key: "status",
@@ -600,10 +606,7 @@ export default function CaFinanceAnalytics() {
             label: "Organization",
             type: "select",
             options: organizationOptions,
-            placeholder: filters.sellerId
-              ? "All organizations"
-              : "Select seller first",
-            isDisabled: !filters.sellerId,
+            placeholder: "All organizations",
           },
         ]
       : []),
@@ -638,17 +641,6 @@ export default function CaFinanceAnalytics() {
       icon: <MdOpenInNew />,
       hidden: seller || !row.seller_id,
       onClick: () => navigate(`/app/seller/view/${row.seller_id}`),
-    },
-    {
-      label: "Open organization",
-      icon: <MdOpenInNew />,
-      hidden: !row.organization_id,
-      onClick: () =>
-        navigate(
-          seller
-            ? "/app/my-organizations"
-            : `/app/seller-organizations?organizationId=${row.organization_id}`,
-        ),
     },
   ];
 
@@ -731,7 +723,10 @@ export default function CaFinanceAnalytics() {
                     : financeMoney(value)
               }
               description={
-                value == null ? summary.unavailableReasons?.[key] || "Awaiting verified source data" : undefined
+                value == null
+                  ? summary.unavailableReasons?.[key] ||
+                    "Awaiting verified source data"
+                  : undefined
               }
               icon={<Icon size={18} />}
               loading={overviewLoading}

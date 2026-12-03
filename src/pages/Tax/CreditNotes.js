@@ -431,17 +431,6 @@ const CreditNotes = () => {
           { label: "Invoices & Taxation" },
           { label: "Credit Notes" },
         ]}
-        // actions={
-        //   <div className="flex gap-2">
-        //     {!isSeller && (
-        //       <PermissionGuard module="tax" action={ACTIONS.CREATE} hide>
-        //         <button onClick={() => setShowCreate(true)}>
-        //           <MdAdd aria-hidden="true" size={16} /> New Credit Note
-        //         </button>
-        //       </PermissionGuard>
-        //     )}
-        //   </div>
-        // }
       />
 
       <DataTable
@@ -521,17 +510,11 @@ const CreditNotes = () => {
                   <p className={CLASS_TEXT_XS_MUTED}>Reference Type</p>
 
                   <p className="mt-1 text-sm font-medium capitalize text-gray-800">
-                    {pick(detail, "referenceType", "reference_type") || "—"}
+                    {formatLabel(
+                      pick(detail, "referenceType", "reference_type") || "—",
+                    )}
                   </p>
                 </div>
-
-                {/* <div className={CLASS_CARD_WHITE}>
-                  <p className={CLASS_TEXT_XS_MUTED}>Reference ID</p>
-
-                  <p className={CLASS_CODE_VALUE}>
-                    {pick(detail, "referenceId", "reference_id") || "—"}
-                  </p>
-                </div> */}
 
                 <div className={CLASS_CARD_WHITE}>
                   <p className={CLASS_TEXT_XS_MUTED}>Buyer Name</p>

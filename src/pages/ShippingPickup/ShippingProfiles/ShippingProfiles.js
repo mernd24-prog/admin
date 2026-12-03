@@ -387,10 +387,9 @@ function ProfileForm({
 
     if (!pincode) return;
 
-    formik?.setFieldTouched("pincodeDraft", true, false);
-    formik?.validateField("pincodeDraft");
-
     if (!/^[1-9]\d{5}$/.test(pincode)) {
+      formik?.setFieldTouched("pincodeDraft", true, false);
+      formik?.validateField("pincodeDraft");
       if (!formik) {
         toast.error("Pincode must contain 6 digits and cannot start with 0");
       }
@@ -398,13 +397,16 @@ function ProfileForm({
     }
 
     if (form.allowedPincodes.includes(pincode)) {
+      formik?.setFieldTouched("pincodeDraft", true, false);
+      formik?.validateField("pincodeDraft");
       if (!formik) toast.error("This pincode is already added");
       return;
     }
 
     patch("allowedPincodes", [...form.allowedPincodes, pincode]);
     setPincodeInput("");
-    formik?.setFieldValue("pincodeDraft", "");
+    formik?.setFieldValue("pincodeDraft", "", false);
+    formik?.setFieldError("pincodeDraft", undefined);
     formik?.setFieldTouched("pincodeDraft", false, false);
   };
 

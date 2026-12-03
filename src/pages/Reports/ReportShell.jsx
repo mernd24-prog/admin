@@ -177,13 +177,31 @@ const fetchAllLowStockProducts = async () => {
   const seen = new Set();
   for (let page = 1; ; page += 1) {
     const response = await fetchJson(ENDPOINTS.products.listForPanel, {
-      limit: 200, page, includeVariants: true, includeAllStatuses: true,
+      limit: 200,
+      page,
+      includeVariants: true,
+      includeAllStatuses: true,
     });
     const batch = listFrom(response);
-    const fresh = batch.filter(product => !seen.has(String(product._id || product.id)));
-    for (const product of fresh) { seen.add(String(product._id || product.id)); products.push(product); }
-    if (batch.length < 200) return products.filter(product => Math.max(0, asNumber(product.stock) - asNumber(product.reservedStock)) <= Number(product.inventorySettings?.lowStockThreshold ?? 5));
-    if (!fresh.length) throw new Error("Inventory pagination did not advance. Please refresh the report.");
+    const fresh = batch.filter(
+      (product) => !seen.has(String(product._id || product.id)),
+    );
+    for (const product of fresh) {
+      seen.add(String(product._id || product.id));
+      products.push(product);
+    }
+    if (batch.length < 200)
+      return products.filter(
+        (product) =>
+          Math.max(
+            0,
+            asNumber(product.stock) - asNumber(product.reservedStock),
+          ) <= Number(product.inventorySettings?.lowStockThreshold ?? 5),
+      );
+    if (!fresh.length)
+      throw new Error(
+        "Inventory pagination did not advance. Please refresh the report.",
+      );
   }
 };
 
@@ -243,7 +261,10 @@ const useApiReport = (loadData, filters) => {
     try {
       setLoading(true);
       setError("");
-      const nextData = await loadData({ fromDate: filters.fromDate, toDate: filters.toDate });
+      const nextData = await loadData({
+        fromDate: filters.fromDate,
+        toDate: filters.toDate,
+      });
       if (version === requestVersion.current) setData(nextData);
     } catch (err) {
       if (version !== requestVersion.current) return;
@@ -503,7 +524,14 @@ export const ReportShell = ({
         // }
       />
 
-      {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error} Report figures are unavailable. Refresh to try again.</div>}
+      {error && (
+        <div
+          role="alert"
+          className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
+          {error} Report figures are unavailable. Refresh to try again.
+        </div>
+      )}
       <section className="mb-4 rounded-lg border border-[var(--admin-line)] bg-white py-2 px-4 shadow-[0_10px_28px_rgba(31,27,95,0.05)]">
         {showFilters ? (
           <>
@@ -567,20 +595,32 @@ export const ReportShell = ({
             </div>
           </>
         ) : (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center ">
             <p className="text-xs font-medium text-[var(--admin-muted)]">
               Current inventory snapshot; historical dates do not apply.
             </p>
-            {showExport && <ExportButton onClick={handleExport} label="Export" loading={exporting || loading} disabled={loading || Boolean(error)} />}
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={loading}
-              className="admin-btn-secondary w-full justify-center sm:w-auto sm:min-w-[112px]"
-            >
-              <MdRefresh className={loading ? "animate-spin" : ""} size={16} />
-              {loading ? "Refreshing" : "Refresh"}
-            </button>
+            <div className="flex gap-2">
+              {showExport && (
+                <ExportButton
+                  onClick={handleExport}
+                  label="Export"
+                  loading={exporting || loading}
+                  disabled={loading || Boolean(error)}
+                />
+              )}
+              <button
+                type="button"
+                onClick={onRefresh}
+                disabled={loading}
+                className="admin-btn-secondary w-full justify-center sm:w-auto sm:min-w-[112px]"
+              >
+                <MdRefresh
+                  className={loading ? "animate-spin" : ""}
+                  size={16}
+                />
+                {loading ? "Refreshing" : "Refresh"}
+              </button>
+            </div>
           </div>
         )}
       </section>
@@ -736,8 +776,12 @@ const analyticsSnapshotRows = ({
 }) => {
   const orderRevenue = asNumber(orders.gmvAmount ?? orders.totalSalesAmount);
   const orderCount = asNumber(orders.orderCount);
-  const productRevenue = asNumber(orders.gmvAmount ?? orders.totalSalesAmount ?? productTotals.revenue);
-  const productPurchases = asNumber(orders.totalProductsSold ?? productTotals.purchases);
+  const productRevenue = asNumber(
+    orders.gmvAmount ?? orders.totalSalesAmount ?? productTotals.revenue,
+  );
+  const productPurchases = asNumber(
+    orders.totalProductsSold ?? productTotals.purchases,
+  );
   const pendingPayout = asNumber(payouts.byStatus?.pending?.netAmount);
   const pendingPayoutCount = asNumber(payouts.byStatus?.pending?.count);
 
@@ -1271,20 +1315,14 @@ export const SalesReport = () => {
    */
 
   const totalRevenue = asNumber(
-    orders.gmvAmount ??
-      orders.totalSalesAmount ??
-      0,
+    orders.gmvAmount ?? orders.totalSalesAmount ?? 0,
   );
 
-  const totalOrders = asNumber(
-    orders.orderCount,
-  );
+  const totalOrders = asNumber(orders.orderCount);
 
   const refundAmount = asNumber(returns.refundAmount);
 
-  const deliveredOrders = asNumber(
-    orders.deliveredOrders,
-  );
+  const deliveredOrders = asNumber(orders.deliveredOrders);
 
   /*
    * ==========================
@@ -1308,11 +1346,11 @@ export const SalesReport = () => {
     },
 
     {
-          label: "Delivered",
-          value: deliveredOrders,
-          displayValue: formatNumber(deliveredOrders),
-          sub: "Completed orders",
-        },
+      label: "Delivered",
+      value: deliveredOrders,
+      displayValue: formatNumber(deliveredOrders),
+      sub: "Completed orders",
+    },
 
     {
       label: "Refunds",
@@ -1448,7 +1486,10 @@ export const SalesReport = () => {
 
     {
       field: "Shipping",
-      value: salesSummary.shipping == null ? "Unavailable" : asNumber(salesSummary.shipping),
+      value:
+        salesSummary.shipping == null
+          ? "Unavailable"
+          : asNumber(salesSummary.shipping),
     },
 
     {
@@ -1764,8 +1805,22 @@ export const SalesReport = () => {
       ]}
     >
       <div className="space-y-4">
-        <p className="text-xs text-[var(--admin-muted)]">Sales use orders placed in the selected range and their current cancellations and completed refunds. Refund totals use refund processing dates. Product sales exclude shipping, platform fees and replacement orders.</p>
-        <PerformanceOverview title="Daily Net Product Sales" rows={listFrom(data.orderPerformance)} barKey="revenue" lineKey="orders" barLabel="Net Product Sales" lineLabel="Orders" barFormatter={formatCurrency} lineFormatter={formatNumber} />
+        <p className="text-xs text-[var(--admin-muted)]">
+          Sales use orders placed in the selected range and their current
+          cancellations and completed refunds. Refund totals use refund
+          processing dates. Product sales exclude shipping, platform fees and
+          replacement orders.
+        </p>
+        <PerformanceOverview
+          title="Daily Net Product Sales"
+          rows={listFrom(data.orderPerformance)}
+          barKey="revenue"
+          lineKey="orders"
+          barLabel="Net Product Sales"
+          lineLabel="Orders"
+          barFormatter={formatCurrency}
+          lineFormatter={formatNumber}
+        />
         <SummaryColumnChart title="Sales Report" items={salesSummaryItems} />
       </div>
     </ReportShell>
@@ -1776,17 +1831,18 @@ export const ProductAnalytics = () => {
   const filters = useReportFilters();
   const sellerView = isSellerPanel();
 
-  const loadData = useCallback(
-    async ({ fromDate, toDate }) => {
-      const [topProducts, inventoryStats] = await Promise.all([
-        fetchJson(ENDPOINTS.products.analyticsTop, { fullReport: true, metric: "revenue", fromDate, toDate }),
-        fetchJson(ENDPOINTS.products.inventoryStats),
-      ]);
-      return { topProducts: listFrom(topProducts), inventoryStats };
-
-    },
-    [],
-  );
+  const loadData = useCallback(async ({ fromDate, toDate }) => {
+    const [topProducts, inventoryStats] = await Promise.all([
+      fetchJson(ENDPOINTS.products.analyticsTop, {
+        fullReport: true,
+        metric: "revenue",
+        fromDate,
+        toDate,
+      }),
+      fetchJson(ENDPOINTS.products.inventoryStats),
+    ]);
+    return { topProducts: listFrom(topProducts), inventoryStats };
+  }, []);
 
   const { data, loading, error, refresh } = useApiReport(loadData, filters);
 
@@ -1889,7 +1945,6 @@ export const ProductAnalytics = () => {
     (sum, product) => sum + asNumber(product.wishlistAdds),
     0,
   );
-
 
   /*
    * Dashboard cards
@@ -2233,7 +2288,12 @@ export const ProductAnalytics = () => {
       ]}
     >
       <div className="space-y-4">
-        <p className="text-xs text-[var(--admin-muted)]">Sales use orders placed in the selected range, adjusted for current cancellations and completed refunds. Unpaid orders and replacement orders are excluded. Catalog and inventory are current snapshots; product views and cart activity are lifetime counters.</p>
+        <p className="text-xs text-[var(--admin-muted)]">
+          Sales use orders placed in the selected range, adjusted for current
+          cancellations and completed refunds. Unpaid orders and replacement
+          orders are excluded. Catalog and inventory are current snapshots;
+          product views and cart activity are lifetime counters.
+        </p>
         {/* ==========================
             TOP PRODUCT GRAPH
             ========================== */}
@@ -2403,7 +2463,8 @@ export const InventoryAnalytics = () => {
           status:
             available === 0
               ? "Out of Stock"
-              : available <= Number(product.inventorySettings?.lowStockThreshold ?? 5)
+              : available <=
+                  Number(product.inventorySettings?.lowStockThreshold ?? 5)
                 ? "Low Stock"
                 : "In Stock",
         },
@@ -2443,7 +2504,8 @@ export const InventoryAnalytics = () => {
         status:
           available === 0
             ? "Out of Stock"
-            : available <= Number(product.inventorySettings?.lowStockThreshold ?? 5)
+            : available <=
+                Number(product.inventorySettings?.lowStockThreshold ?? 5)
               ? "Low Stock"
               : "In Stock",
       };
@@ -2567,9 +2629,6 @@ export const InventoryAnalytics = () => {
         "-",
       )}.xlsx`}
       exportExcelSheets={[
-        /*
-         * Inventory Summary Sheet
-         */
         {
           name: "Inventory Summary",
 
@@ -3018,9 +3077,7 @@ export const AnalyticsDashboard = () => {
   const totalRevenue = asNumber(
     orders.gmvAmount ?? orders.totalSalesAmount ?? 0,
   );
-  const totalOrders = asNumber(
-    orders.orderCount ?? 0,
-  );
+  const totalOrders = asNumber(orders.orderCount ?? 0);
   const totalProductViews = asNumber(
     fallbackProductTotals.views || fallbackProductTotals.impressions,
   );
@@ -3198,27 +3255,40 @@ export const AnalyticsDashboard = () => {
       ]}
     >
       <div className="space-y-4">
-      <p className="text-xs text-[var(--admin-muted)]">Sales follow order dates and current completed adjustments. Refunds follow processing dates; payouts follow settlement-record dates. These figures measure different activity.</p>
-      <PerformanceOverview title="Daily Net Product Sales" rows={performanceRows} barKey="revenue" lineKey="orders" barLabel="Net Product Sales" lineLabel="Orders" barFormatter={formatCurrency} lineFormatter={formatNumber} />
-      <SummaryColumnChart
-        title={
-          sellerView
-            ? "Seller Analytics Snapshot"
-            : "Marketplace Analytics Snapshot"
-        }
-        items={
-          analyticsSummaryItems.length
-            ? analyticsSummaryItems
-            : snapshotRows.map((row) => ({
-                label: row.label,
-                value: row.amount || row.count,
-                displayValue: row.amount
-                  ? formatCurrency(row.amount)
-                  : formatNumber(row.count),
-                sub: row.amount ? "Amount" : "Count",
-              }))
-        }
-      />
+        <p className="text-xs text-[var(--admin-muted)]">
+          Sales follow order dates and current completed adjustments. Refunds
+          follow processing dates; payouts follow settlement-record dates. These
+          figures measure different activity.
+        </p>
+        <PerformanceOverview
+          title="Daily Net Product Sales"
+          rows={performanceRows}
+          barKey="revenue"
+          lineKey="orders"
+          barLabel="Net Product Sales"
+          lineLabel="Orders"
+          barFormatter={formatCurrency}
+          lineFormatter={formatNumber}
+        />
+        <SummaryColumnChart
+          title={
+            sellerView
+              ? "Seller Analytics Snapshot"
+              : "Marketplace Analytics Snapshot"
+          }
+          items={
+            analyticsSummaryItems.length
+              ? analyticsSummaryItems
+              : snapshotRows.map((row) => ({
+                  label: row.label,
+                  value: row.amount || row.count,
+                  displayValue: row.amount
+                    ? formatCurrency(row.amount)
+                    : formatNumber(row.count),
+                  sub: row.amount ? "Amount" : "Count",
+                }))
+          }
+        />
       </div>
     </ReportShell>
   );

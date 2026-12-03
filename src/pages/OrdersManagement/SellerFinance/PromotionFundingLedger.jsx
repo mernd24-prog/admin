@@ -338,13 +338,22 @@ const PromotionFundingLedger = () => {
       {
         key: "status",
         label: "Status",
+        cellClassName: "whitespace-normal align-top",
         render: (value) => (
-          <div className="max-w-[240px]">
-            <span className={`rounded-full px-2 py-1 text-xs font-semibold ${statusClass[value] || statusClass.reserved}`}>
+          <div className="min-w-[200px] max-w-[240px] whitespace-normal">
+            <span
+              className={`inline-block rounded-full px-2 py-1 text-xs font-semibold ${statusClass[value] || statusClass.reserved}`}
+            >
               {value}
             </span>
-            <p className="mt-1 text-xs leading-4 text-[var(--admin-muted)]">
-              {value === "reversed" ? "Contribution was reversed after the related order adjustment." : value === "settled" ? "Contribution was included in a completed settlement." : value === "applied" ? "Contribution is applied to this order earning." : "Contribution is reserved until the order reaches its settlement condition."}
+            <p className="mt-1 whitespace-normal text-xs leading-4 text-[var(--admin-muted)]">
+              {value === "reversed"
+                ? "Contribution was reversed after the related order adjustment."
+                : value === "settled"
+                  ? "Contribution was included in a completed settlement."
+                  : value === "applied"
+                    ? "Contribution is applied to this order earning."
+                    : "Contribution is reserved until the order reaches its settlement condition."}
             </p>
           </div>
         ),
@@ -353,7 +362,7 @@ const PromotionFundingLedger = () => {
       {
         key: "payoutId",
         label: "Settlement",
-        render: (value) => value ? "Included in payout" : "Not yet included",
+        render: (value) => (value ? "Included in payout" : "Not yet included"),
       },
     ],
     [sellerMode, sellerMap, storeMap],
@@ -622,9 +631,9 @@ const PromotionFundingLedger = () => {
         </p>
         <p className="mt-1 leading-6">
           Marketplace contribution is not an additional commission. It covers
-          part of the seller invoice through platform-funded promotion.
-          Referral partner commissions are tracked separately in Referral
-          Commerce and do not reduce the seller's payout.
+          part of the seller invoice through platform-funded promotion. Referral
+          partner commissions are tracked separately in Referral Commerce and do
+          not reduce the seller's payout.
         </p>
         <div className="mt-3 rounded-md border border-amber-200/70 bg-white/80 px-3 py-2.5">
           <p className="text-xs font-medium uppercase tracking-wide text-gray-500">

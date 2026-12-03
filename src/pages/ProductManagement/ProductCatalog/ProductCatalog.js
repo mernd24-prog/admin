@@ -974,9 +974,7 @@ const ProductCatalog = () => {
               alt={product?.title || product?.name || "Product"}
               size="sm"
               className="!rounded border-gray-200 bg-gray-50"
-              fallbackIcon={
-                <span className="text-xs text-gray-400">No</span>
-              }
+              fallbackIcon={<span className="text-xs text-gray-400">No</span>}
               showZoomIcon
               showViewButton
               viewButtonText="View"
@@ -1031,6 +1029,7 @@ const ProductCatalog = () => {
       {
         key: "mrp",
         label: "MRP",
+
         render: (_, product) => formatMoney(getSellerPricing(product).mrp),
       },
       {
