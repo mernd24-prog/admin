@@ -1,3 +1,4 @@
+import { getProductSellingPricing, getProductPoolPriceLimit } from "../../utils/productSpecialPrice";
 import { referralPartnerIdentity } from "../../utils/referralPartnerIdentity";
 import PermissionGuard from "../../components/Atoms/PermissionGuard/PermissionGuard";
 import { usePermission } from "../../_helpers/usePermission";
@@ -244,9 +245,9 @@ const emptyRulesForm = {
   withdrawalKycRequired: true,
   withdrawalApprovalMode: "manual",
   withdrawalMethods: ["upi", "bank", "manual"],
-  referralCodePrefix: "REF",
-  referralCodeRandomLength: 6,
-  referralCodeCharacterSet: "alphanumeric",
+  referralCodePrefix: "SAM",
+  referralCodeRandomLength: 4,
+  referralCodeCharacterSet: "numeric",
   minOrderAmount: 0,
   active: true,
   effectiveFrom: "",
@@ -691,6 +692,12 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
     );
   }, [products, form.productId]);
 
+  const selectedPricing = selectedProduct
+    ? getProductSellingPricing(selectedProduct)
+    : null;
+
+  const poolPriceLimit = selectedProduct ? getProductPoolPriceLimit(selectedProduct) : null;
+
   const selectedStore = useMemo(() => {
     return (
       storeOptions.find(
@@ -715,16 +722,27 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
     if (!form.productId) nextErrors.productId = "Please select a product";
     if (form.amountValue === "") {
       nextErrors.amountValue = "Please enter the referral amount";
-    } else if (Number.isNaN(amountValue) || amountValue < 0) {
+    } else if (!Number.isFinite(amountValue) || amountValue < 0) {
       nextErrors.amountValue = "Referral amount must be a valid positive number";
     } else if (form.amountType === "percentage" && amountValue > 100) {
       nextErrors.amountValue = "Percentage must be between 0 and 100";
     }
     if (
       form.amountType === "percentage" &&
-      (Number.isNaN(maximumAmount) || maximumAmount < 0)
+      (!Number.isFinite(maximumAmount) || maximumAmount < 0)
     ) {
       nextErrors.maximumAmount = "Maximum pool amount must be a valid number";
+    }
+
+    if (form.active && poolPriceLimit === null) {
+      nextErrors.productId = "Select a product with a valid selling price";
+    } else if (form.active && form.amountType === "fixed_amount" && amountValue > poolPriceLimit) {
+      nextErrors.amountValue = `Pool cannot exceed ₹${poolPriceLimit.toLocaleString("en-IN")} (lowest active variant selling price)`;
+    }
+    for (const [field, value] of [["amountValue", amountValue], ["maximumAmount", maximumAmount]]) {
+      if (Number.isFinite(value) && Math.abs(value * 100 - Math.round(value * 100)) > 0.000001) {
+        nextErrors[field] = "Use at most two decimal places";
+      }
     }
 
     setFormErrors(nextErrors);
@@ -798,6 +816,10 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
 
   const handleToggleStatus = async (row) => {
     if (!can("referral", "update")) return;
+    if (row.amountValue == null || row.amountValue === "") {
+      toast.error("Pool amount is missing. Edit and save the pool before changing its status.");
+      return;
+    }
     const rowId = getId(row) || row.productId;
     try {
       setTogglingId(rowId);
@@ -974,6 +996,7 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
               key: "amountValue",
               label: "Pool Value",
               render: (value, row) => {
+                if (value == null || value === "" || !Number.isFinite(Number(value))) return "Not configured";
                 if (row.amountType === "percentage") {
                   return `${value}%`;
                 }
@@ -1177,7 +1200,7 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
                 name="amountValue"
                 type="number"
                 min="0"
-                max={form.amountType === "percentage" ? "100" : undefined}
+                max={form.amountType === "percentage" ? "100" : poolPriceLimit ?? undefined}
                 step="0.01"
                 value={form.amountValue}
                 onChange={(event) => {
@@ -1197,7 +1220,7 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
                 hint={
                   form.amountType === "percentage"
                     ? "Calculated from one unit price. Buying more quantity does not multiply the product pool."
-                    : "Applied once for this distinct product in an order, regardless of quantity."
+                    : "Applied once per product per order. Cannot exceed its lowest active variant selling price. Zero contributes no referral pool."
                 }
                 required
                 className="w-full"
@@ -1274,13 +1297,18 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
                   </div>
                 )}
 
-                {selectedProduct?.price !== undefined && (
+                {selectedPricing?.sellingPrice != null && (
                   <div>
                     <p className="text-xs font-medium text-[var(--admin-muted)]">
                       Price
                     </p>
                     <p className="mt-1 text-sm font-semibold text-[var(--admin-ink)]">
-                      ₹{Number(selectedProduct.price).toLocaleString("en-IN")}
+                      ₹{Number(selectedPricing.sellingPrice).toLocaleString("en-IN")}
+                      {selectedPricing.isSpecialPrice && (
+                        <span className="block text-xs font-normal text-gray-500">
+                          Special Price
+                        </span>
+                      )}
                     </p>
                   </div>
                 )}
@@ -1911,6 +1939,9 @@ const ReferralCommerce = () => {
           : "",
         metadata: JSON.stringify(currentRules.metadata || {}, null, 2),
       });
+      setRulesErrors({});
+    } else {
+      setRulesForm({ ...emptyRulesForm });
       setRulesErrors({});
     }
   }, [rulesPayload]);
@@ -3589,7 +3620,7 @@ const ReferralCommerce = () => {
               handleRulesField({
                 target: {
                   name: "referralCodeCharacterSet",
-                  value: option?.value ?? "",
+                  value: option?.value ?? "numeric",
                 },
               })
             }

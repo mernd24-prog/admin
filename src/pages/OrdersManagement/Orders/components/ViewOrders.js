@@ -3102,6 +3102,7 @@ const OrderSummary = () => {
   const cancellableSellerItems = useMemo(
     () =>
       items.filter((item) => {
+        if (item.requestLock) return false;
         const pending =
           pendingCancellationQuantityByItem.get(String(item.id)) || 0;
         const remaining =
@@ -3186,6 +3187,8 @@ const OrderSummary = () => {
   // Build role-aware status options filtered to valid next transitions from current status
   const statusOptions = useMemo(() => {
     if (isSeller) return [];
+    const hasRequestLock = (order.items || []).some((item) => item.requestLock);
+    const canCancelUnlockedItem = (order.items || []).some((item) => !item.requestLock && Number(item.quantity || 0) > Number(item.cancelled_quantity || 0));
     const currentStatus = normalizeStatusKey(
       firstDefined(order.status, order.order_status),
     );
@@ -3209,6 +3212,7 @@ const OrderSummary = () => {
       paymentStatus === "captured" ||
       (paymentProvider === "cod" && paymentStatus === "authorized");
     const filteredNext = validNext.filter((s) => {
+      if (hasRequestLock && (s !== "cancelled" || !canCancelUnlockedItem)) return false;
       if (!paidForFulfillment && PAYMENT_REQUIRED_STATUSES.has(s)) return false;
       if (isAdminOrderManager) return true;
       return true;
@@ -3216,6 +3220,7 @@ const OrderSummary = () => {
     const fallbackNext = ORDER_STATUS_VALUES.filter(
       (status) =>
         status !== currentStatus &&
+        (!hasRequestLock || (status === "cancelled" && canCancelUnlockedItem)) &&
         (paidForFulfillment || !PAYMENT_REQUIRED_STATUSES.has(status)),
     );
     const transitionOptions = (
@@ -3394,6 +3399,7 @@ const OrderSummary = () => {
       await fetchOrderInfo();
     } catch (error) {
       handleError(error, "Failed to update order");
+      await fetchOrderInfo();
     } finally {
       setLoading(false);
     }
@@ -3528,6 +3534,9 @@ const OrderSummary = () => {
                 >
                   <FaFile /> Manage Shipments
                 </button>
+              )}
+              {(order.items || []).some((item) => item.requestLock) && (
+                <p role="status" className="text-xs text-amber-800">Some items have active cancellation, return, or replacement requests. Conflicting actions are unavailable until resolved.</p>
               )}
               {!isSeller && statusOptions.length > 0 && (
                 <PermissionGuard module="orders" action="status_change" hide>
@@ -5677,7 +5686,7 @@ const OrderSummary = () => {
                             const shipmentCancellable =
                               isItemShipmentCancellable(item);
                             const blocked =
-                              remaining <= 0 || !shipmentCancellable;
+                              Boolean(item.requestLock) || remaining <= 0 || !shipmentCancellable;
 
                             const selected =
                               Object.prototype.hasOwnProperty.call(

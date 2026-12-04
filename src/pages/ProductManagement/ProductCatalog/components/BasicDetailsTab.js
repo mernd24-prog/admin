@@ -2601,7 +2601,7 @@ export default function BasicDetailsTab({
                     value={
                       formData.warranty?.returnPolicy?.returnWindowDays ??
                       formData.warranty?.returnPolicy?.days ??
-                      0
+                      7
                     }
                     onBlur={() =>
                       handleFieldBlur("warranty.returnPolicy.returnWindowDays")

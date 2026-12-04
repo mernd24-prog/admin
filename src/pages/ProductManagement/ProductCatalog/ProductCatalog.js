@@ -1,3 +1,4 @@
+import { getProductSellingPricing } from "../../../utils/productSpecialPrice";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, {
   useState,
@@ -159,40 +160,6 @@ const toNumberOrNull = (value) => {
 
 const hasVariants = (product = {}) =>
   Array.isArray(product?.variants) && product.variants.length > 0;
-
-const getDefaultVariant = (product = {}) => {
-  const variants = Array.isArray(product?.variants) ? product.variants : [];
-
-  if (!variants.length) {
-    return null;
-  }
-
-  return (
-    variants.find((variant) => variant?.isDefault === true) ||
-    variants.find((variant) => variant?.status !== "inactive") ||
-    variants[0] ||
-    null
-  );
-};
-
-const getEffectivePrice = (product = {}) => {
-  const defaultVariant = getDefaultVariant(product);
-
-  return hasVariants(product)
-    ? toNumberOrNull(defaultVariant?.price ?? defaultVariant?.salePrice)
-    : toNumberOrNull(product?.price ?? product?.salePrice);
-};
-
-const getSellerPricing = (product = {}) => {
-  const source = getDefaultVariant(product) || product;
-  const specialPrice = toNumberOrNull(source.salePrice);
-  return {
-    specialPrice:
-      specialPrice !== null && specialPrice >= 0 ? specialPrice : null,
-    price: toNumberOrNull(source.price),
-    mrp: toNumberOrNull(source.mrp),
-  };
-};
 
 const getEffectiveStock = (product = {}) => {
   if (!hasVariants(product)) {
@@ -1033,21 +1000,15 @@ const ProductCatalog = () => {
         label: "Price",
         sortable: true,
         render: (_, product) => {
-          if (!sellerView) return formatMoney(getEffectivePrice(product));
-          const { specialPrice, price, mrp } = getSellerPricing(product);
-          return specialPrice !== null ? (
+          const { sellingPrice, isSpecialPrice } = getProductSellingPricing(product);
+          return isSpecialPrice ? (
             <div className="flex flex-col gap-1">
-              <span>{formatMoney(specialPrice)}</span>
+              <span>{formatMoney(sellingPrice)}</span>
               <span className="text-xs text-gray-500">Special Price</span>
             </div>
           ) : (
             <div className="flex flex-col gap-1">
-              <span>{formatMoney(price)}</span>
-              {mrp !== null && (
-                <span className="text-xs text-gray-500">
-                  MRP: {formatMoney(mrp)}
-                </span>
-              )}
+              <span>{formatMoney(sellingPrice)}</span>
             </div>
           );
         },
@@ -1056,7 +1017,7 @@ const ProductCatalog = () => {
         key: "mrp",
         label: "MRP",
 
-        render: (_, product) => formatMoney(getSellerPricing(product).mrp),
+        render: (_, product) => formatMoney(getProductSellingPricing(product).mrp),
       },
       {
         key: "stock",

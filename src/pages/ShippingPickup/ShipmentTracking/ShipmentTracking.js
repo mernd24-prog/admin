@@ -635,7 +635,6 @@ const ShipmentTracking = () => {
       "in_transit",
       "out_for_delivery",
       "delivered",
-      "failed",
       "rto",
       "lost",
       "damaged",
@@ -647,7 +646,7 @@ const ShipmentTracking = () => {
       : false;
   const trackingActionOptions = useMemo(
     () =>
-      !shipmentPaymentGateApplies
+      !shipmentPaymentGateApplies && !(selectedShipment?.requestLock && !shipmentHasStarted)
         ? filterDoorstepShipmentOptions(
             selectedShipment || {},
             getTrackingActionOptions(
@@ -656,7 +655,7 @@ const ShipmentTracking = () => {
             ),
           )
         : [],
-    [selectedShipment, shipmentPaymentGateApplies],
+    [selectedShipment, shipmentPaymentGateApplies, shipmentHasStarted],
   );
   const trackingFormik = useFormik({
     initialValues: {
@@ -1393,6 +1392,9 @@ const ShipmentTracking = () => {
                       : "Doorstep QC and collection must be recorded in Returns before pickup progress or replacement delivery can be confirmed. Courier failures can still be recorded here."}
                   </div>
                 )}
+              {selectedShipment?.requestLock && !shipmentHasStarted && (
+                <p role="status" className="text-xs text-amber-800">{selectedShipment.requestLock.message}</p>
+              )}
               {trackingActionOptions.length > 0 ? (
                 <div className="space-y-4">
                   {/* Next Shipment Status */}

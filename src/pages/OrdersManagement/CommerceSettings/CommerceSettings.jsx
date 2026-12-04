@@ -48,7 +48,7 @@ const DEFAULT_SETTINGS = {
   },
   returns: {
     defaultWindowDays: 7,
-    allowSellerOverrides: false,
+    allowSellerOverrides: true,
     maxSellerOverrideDays: 7,
     refundPolicy: {
       shipping: {
@@ -87,9 +87,9 @@ const DEFAULT_SETTINGS = {
     payoutManualApprovalRequired: true,
     minimumPayoutAmount: 0,
     shippingPolicy: "reimburse_seller",
-    gstTcsEnabled: false,
+    gstTcsEnabled: true,
     gstTcsRate: 0.5,
-    incomeTaxTdsEnabled: false,
+    incomeTaxTdsEnabled: true,
     incomeTaxTdsRate: 0.1,
   },
 };

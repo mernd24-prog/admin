@@ -282,7 +282,7 @@ export const productBasicDetailsValidationSchema = Yup.object({
               "valid-return-window",
               "Return window is required.",
               function (value) {
-                const windowDays = value ?? this.parent.days;
+                const windowDays = value ?? this.parent.days ?? 7;
                 if (
                   windowDays === undefined ||
                   windowDays === null ||

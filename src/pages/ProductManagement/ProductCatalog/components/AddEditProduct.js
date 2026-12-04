@@ -2586,7 +2586,7 @@ export default function ProductManagementUI() {
           ? false
           : (current.returnable ?? current.eligible ?? true);
         const returnWindowDays = returnable
-          ? Number(current.returnWindowDays ?? current.days ?? 0)
+          ? Number((current.returnWindowDays ?? current.days ?? 7) || 7)
           : 0;
         return {
           ...current,
