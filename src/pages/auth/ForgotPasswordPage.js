@@ -36,6 +36,7 @@ const ForgotPasswordPage = () => {
             placeholder="Email address"
             onChange={auth.handleInputChange}
             errorMessage={auth.formErrors.forgotEmail}
+            required
             inputClassName={AUTH_INPUT_CLASS_NAME}
             labelClassName={AUTH_LABEL_CLASS_NAME}
             autoFocus

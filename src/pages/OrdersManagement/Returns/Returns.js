@@ -484,12 +484,12 @@ const SellerReturnOverview = ({ returnRequest = {} }) => {
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="text-xs font-bold text-[#202337]">
-            What happens next
+            What Happens Next
           </div>
 
           <div className="mt-0.5 text-xs text-[#65718b]">
             {presentation.resolution} —{" "}
-            {doorstep ? "inspection at collection" : "warehouse inspection"}
+            {doorstep ? "Inspection at Collection" : "Warehouse Inspection"}
           </div>
         </div>
 
@@ -650,6 +650,8 @@ const Returns = () => {
   const [exchangeContextId, setExchangeContextId] = useState("");
   const [exchangeError, setExchangeError] = useState("");
   const [action, setAction] = useState(EMPTY_ACTION);
+  const [exchangeFailureNoteTouched, setExchangeFailureNoteTouched] =
+    useState(false);
   const [qcInitialItemActions, setQcInitialItemActions] = useState([]);
   const [closeFormVersion, setCloseFormVersion] = useState(0);
   const closeReturnInitialValues = useMemo(
@@ -765,6 +767,7 @@ const Returns = () => {
         toast.error("This return action is admin-only");
         return;
       }
+      setExchangeFailureNoteTouched(false);
       const trackingOptions =
         type === "tracking" ? reverseTrackingOptions(returnRequest) : [];
       if (type === "close") {
@@ -970,11 +973,11 @@ const Returns = () => {
       )
         return "Enter the exchange booking reference";
     }
-    if (
-      action.type === "exchange_failure" &&
-      (action.note || "").trim().length < 3
-    )
-      return "Explain why the exchange could not be completed";
+    if (action.type === "exchange_failure") {
+      const noteLength = (action.note || "").trim().length;
+      if (noteLength < 3 || noteLength > 500)
+        return "Note must be between 3 and 500 characters.";
+    }
     const allowed = getAllowedReturnResolutions(action.returnRequest);
     if (action.type === "qc" && isDoorstepReturn(action.returnRequest)) {
       if (
@@ -1101,6 +1104,9 @@ const Returns = () => {
   };
 
   const prepareAction = () => {
+    if (action.type === "exchange_failure") {
+      setExchangeFailureNoteTouched(true);
+    }
     if (
       isSeller &&
       isAdminOnlyReturnAction(action.type, action.returnRequest)
@@ -1110,6 +1116,7 @@ const Returns = () => {
     }
     const validationMessage = validateAction();
     if (validationMessage) {
+      if (action.type === "exchange_failure") return;
       toast.error(validationMessage);
       return;
     }
@@ -1205,6 +1212,7 @@ const Returns = () => {
     reverseTrackingFormik.resetForm();
     qcFormik.resetForm();
     setAction(EMPTY_ACTION);
+    setExchangeFailureNoteTouched(false);
   }, [
     closeReturnFormik.resetForm,
     rejectReturnFormik.resetForm,
@@ -2377,21 +2385,21 @@ const Returns = () => {
                 },
                 {
                   label: "Buyer",
-                  value: buyerName(detailReturn) || "Not assigned",
+                  value: formatLabel(buyerName(detailReturn) || "Not assigned"),
                   subtext: buyerContact(detailReturn),
                 },
                 {
-                  label: "Customer’s requested resolution",
+                  label: "Customer’s Requested Resolution",
                   value: returnDetailPresentation(detailReturn || {})
                     .resolution,
                 },
                 {
-                  label: "Request status",
+                  label: "Request Status",
                   value: formatLabel(detailReturn?.status || "Not recorded"),
                   className: "capitalize",
                 },
                 {
-                  label: "Requested at",
+                  label: "Requested At",
                   value: formatDateTime12Hour(
                     detailReturn?.createdAt || detailReturn?.created_at,
                   ),
@@ -2399,13 +2407,13 @@ const Returns = () => {
                 ...(detailReturn?.approvedAt
                   ? [
                       {
-                        label: "Accepted at",
+                        label: "Accepted At",
                         value: formatDateTime12Hour(detailReturn.approvedAt),
                       },
                     ]
                   : []),
                 {
-                  label: "Customer’s return reason",
+                  label: "Customer’s Return Reason",
                   value: formatLabel(detailReturn?.reason || "Not provided"),
                 },
               ].map((item, index) => (
@@ -2427,7 +2435,7 @@ const Returns = () => {
           </FormSection>
 
           <FormSection
-            title="Customer’s explanation and evidence"
+            title="Customer’s Explanation and Evidence"
             description="Information supplied with this request; inspection findings are recorded separately."
           >
             <p className="whitespace-pre-wrap break-words text-sm text-gray-700">
@@ -3519,6 +3527,9 @@ const Returns = () => {
                   label="Note"
                   name="note"
                   type="textarea"
+                  showLengthCount = {true}
+                  maxLength={250}
+                  minLength={3}
                   value={formAction.note}
                   onChange={(event) => {
                     rejectReturnFormik.handleChange(event);
@@ -3540,6 +3551,10 @@ const Returns = () => {
                 <FormInput
                   label="Note"
                   name="note"
+                     showLengthCount = {true}
+                  maxLength={250}
+                  minLength={3}
+                  limitMessage="Note cannot exceed 250 characters"
                   type="textarea"
                   value={formAction.note}
                   onChange={(event) => {
@@ -4855,7 +4870,9 @@ const Returns = () => {
                   }));
                 }}
                 onBlur={
-                  action.type === "approve"
+                  action.type === "exchange_failure"
+                    ? () => setExchangeFailureNoteTouched(true)
+                    : action.type === "approve"
                     ? approveReturnFormik.handleBlur
                     : action.type === "schedule"
                       ? scheduleReturnFormik.handleBlur
@@ -4874,7 +4891,19 @@ const Returns = () => {
                                 : undefined
                 }
                 error={
-                  action.type === "approve" && approveReturnFormik.touched.note
+                  action.type === "exchange_failure" &&
+                  exchangeFailureNoteTouched &&
+                  !(formAction.note || "").trim()
+                    ? "Note is required."
+                    : action.type === "exchange_failure" &&
+                        exchangeFailureNoteTouched &&
+                        (formAction.note || "").trim().length < 3
+                      ? "Enter at least 3 characters."
+                    : action.type === "exchange_failure" &&
+                        exchangeFailureNoteTouched &&
+                        (formAction.note || "").trim().length > 500
+                      ? "Note must be 500 characters or fewer."
+                      : action.type === "approve" && approveReturnFormik.touched.note
                     ? approveReturnFormik.errors.note
                     : action.type === "schedule" &&
                         scheduleReturnFormik.touched.note

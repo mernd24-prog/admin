@@ -308,11 +308,13 @@ const Cancellations = () => {
     item: null,
     note: "",
   });
+  const [approveNoteTouched, setApproveNoteTouched] = useState(false);
   const [rejectRequest, setRejectRequest] = useState({
     open: false,
     item: null,
     reason: "",
   });
+  const [rejectReasonTouched, setRejectReasonTouched] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
 
   const fetchCancellations = useCallback(async () => {
@@ -542,6 +544,10 @@ const Cancellations = () => {
 
   const handleApproveRequest = useCallback(async () => {
     if (!approveRequest.item) return;
+    const approvalNoteLength = approveRequest.note.trim().length;
+    setApproveNoteTouched(true);
+    if (approvalNoteLength > 0 && approvalNoteLength < 3) return;
+    if (approvalNoteLength > 3000) return;
     try {
       setActionLoading(true);
       await dispatch(
@@ -551,6 +557,7 @@ const Cancellations = () => {
         }),
       ).unwrap();
       toast.success("Selected product cancellation approved");
+      setApproveNoteTouched(false);
       setApproveRequest({ open: false, item: null, note: "" });
       fetchCancellations();
     } catch (err) {
@@ -561,8 +568,10 @@ const Cancellations = () => {
   }, [approveRequest, dispatch, fetchCancellations]);
 
   const handleRejectRequest = useCallback(async () => {
-    if (!rejectRequest.item || rejectRequest.reason.trim().length < 3) {
-      toast.error("Rejection reason is required");
+    if (!rejectRequest.item) return;
+    const reasonLength = rejectRequest.reason.trim().length;
+    setRejectReasonTouched(true);
+    if (reasonLength < 3 || rejectRequest.reason.length > 3000) {
       return;
     }
     try {
@@ -574,6 +583,7 @@ const Cancellations = () => {
         }),
       ).unwrap();
       toast.success("Cancellation request rejected");
+      setRejectReasonTouched(false);
       setRejectRequest({ open: false, item: null, reason: "" });
       fetchCancellations();
     } catch (err) {
@@ -784,8 +794,10 @@ const Cancellations = () => {
               ),
               requiredModule: "cancellations",
               requiredAction: ACTIONS.APPROVE,
-              onClick: () =>
-                setApproveRequest({ open: true, item: row, note: "" }),
+              onClick: () => {
+                setApproveNoteTouched(false);
+                setApproveRequest({ open: true, item: row, note: "" });
+              },
             });
             actions.push({
               label: "Reject Cancellation",
@@ -798,8 +810,10 @@ const Cancellations = () => {
               ),
               requiredModule: "cancellations",
               requiredAction: ACTIONS.REJECT,
-              onClick: () =>
-                setRejectRequest({ open: true, item: row, reason: "" }),
+              onClick: () => {
+                setRejectReasonTouched(false);
+                setRejectRequest({ open: true, item: row, reason: "" });
+              },
             });
           }
 
@@ -1267,7 +1281,10 @@ const Cancellations = () => {
 
       <DefaultModal
         isOpen={approveRequest.open}
-        onClose={() => setApproveRequest({ open: false, item: null, note: "" })}
+        onClose={() => {
+          setApproveNoteTouched(false);
+          setApproveRequest({ open: false, item: null, note: "" });
+        }}
         onSubmit={handleApproveRequest}
         title="Approve Cancellation"
         width="650px"
@@ -1376,9 +1393,12 @@ const Cancellations = () => {
                     title="Approval Note"
                     description="Add an optional note for this cancellation approval."
                   >
-                    <textarea
-                      className="min-h-[100px] w-full resize-y rounded-md border border-gray-200 px-3 py-2 text-sm outline-none transition focus:border-amber-200 "
+                    <Input
+                      name="approvalNote"
+                      type="textarea"
+                      rows={4}
                       value={approveRequest.note}
+                      minLength={3}
                       onChange={(event) =>
                         setApproveRequest((previous) => ({
                           ...previous,
@@ -1386,6 +1406,19 @@ const Cancellations = () => {
                         }))
                       }
                       maxLength={3000}
+                      limitMessage="Note must be 3000 characters or fewer."
+                      onBlur={() => setApproveNoteTouched(true)}
+                      error={
+                        approveNoteTouched &&
+                        approveRequest.note.trim().length > 0 &&
+                        approveRequest.note.trim().length < 3
+                          ? "Enter at least 3 characters, or leave the note blank."
+                          : approveNoteTouched &&
+                              approveRequest.note.length > 3000
+                            ? "Note must be 3000 characters or fewer."
+                            : ""
+                      }
+                      showLengthCount
                       placeholder="Enter your approval note (optional)..."
                     />
                   </FormSection>
@@ -1399,9 +1432,10 @@ const Cancellations = () => {
       {/* Reject Cancellation Side Drawer */}
       <DefaultModal
         isOpen={rejectRequest.open}
-        onClose={() =>
-          setRejectRequest({ open: false, item: null, reason: "" })
-        }
+        onClose={() => {
+          setRejectReasonTouched(false);
+          setRejectRequest({ open: false, item: null, reason: "" });
+        }}
         onSubmit={handleRejectRequest}
         title="Reject Cancellation"
         width="550px"
@@ -1409,7 +1443,6 @@ const Cancellations = () => {
         submitButtonText="Reject Cancellation"
         closeButtonText="Cancel"
         loading={actionLoading}
-        submitDisabled={rejectRequest.reason.trim().length < 3}
       >
         {rejectRequest.item && (
           <div className="space-y-4">
@@ -1451,11 +1484,16 @@ const Cancellations = () => {
 
             <FormSection
               title="Rejection Reason"
-              description="A rejection reason is required."
+              description="Provide a reason for rejecting this cancellation request. This will be communicated to the customer."
             >
-              <textarea
-                className="min-h-[110px] w-full resize-y rounded-md border border-gray-200 px-3 py-2 text-sm outline-none transition focus:border-[#082f91] focus:ring-2 focus:ring-[#082f91]/10"
+              <Input
+                name="rejectionReason"
+                type="textarea"
+                rows={4}
                 value={rejectRequest.reason}
+                required
+                limitMessage="Reason must be 3000 characters or fewer."
+                minLength={3}
                 onChange={(event) =>
                   setRejectRequest((previous) => ({
                     ...previous,
@@ -1463,12 +1501,20 @@ const Cancellations = () => {
                   }))
                 }
                 maxLength={3000}
+                onBlur={() => setRejectReasonTouched(true)}
+                error={
+                  rejectReasonTouched && !rejectRequest.reason.trim()
+                    ? "Rejection reason is required."
+                    : rejectReasonTouched &&
+                        rejectRequest.reason.trim().length < 3
+                      ? "Enter at least 3 characters."
+                      : rejectReasonTouched && rejectRequest.reason.length > 3000
+                        ? "Reason must be 3000 characters or fewer."
+                        : ""
+                }
+                showLengthCount
                 placeholder="Enter the reason for rejection..."
               />
-
-              <p className="mt-1 text-right text-xs text-gray-500">
-                {rejectRequest.reason.length}/3000
-              </p>
             </FormSection>
           </div>
         )}
