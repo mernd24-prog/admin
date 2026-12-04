@@ -41,7 +41,10 @@ import {
   getInventoryDetail,
   getInventoryList,
 } from "../../Redux/inventorySlice";
-import { formatDateTime12Hour } from "../../utils/formatters";
+import {
+  formatDateTime12Hour,
+  truncateToWordBoundary,
+} from "../../utils/formatters";
 import { toast } from "../../utils/toast";
 import ImageGallery from "../../components/Atoms/ImageGallery/ImageGallery";
 import DefaultModal from "../../components/Atoms/Modal/DefaultRightSideModal";
@@ -1462,7 +1465,14 @@ const Inventory = () => {
     {
       key: "metadata",
       label: "Reason",
-      render: (value) => value?.reason || value?.note || "N/A",
+      render: (value) => {
+        const reason = value?.reason || value?.note || "N/A";
+        return (
+          <span title={reason}>
+            {truncateToWordBoundary(reason)}
+          </span>
+        );
+      },
     },
   ];
 
