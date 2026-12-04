@@ -554,54 +554,54 @@ const createColumns = (
       ]
     : []),
 
-  ...(showSellerColumn
-    ? [
-        {
-          key: "seller",
-          label: "Sellers / Stores",
+  // ...(showSellerColumn
+  //   ? [
+  //       {
+  //         key: "seller",
+  //         label: "Sellers / Stores",
 
-          render: (_, row) => {
-            const identities = sellerIdentitiesOf(row);
-            return (
-              <div className="min-w-[180px] space-y-2">
-                {/* {identities.length > 1 && (
-                  <div className="text-xs font-semibold text-gray-600">
-                    {
-                      new Set(identities.map((identity) => identity.sellerId))
-                        .size
-                    }{" "}
-                    sellers · {identities.length} stores
-                  </div>
-                )} */}
-                {identities.map((identity) => (
-                  <div
-                    key={`${identity.sellerId}:${identity.organizationId || identity.organizationName || "default"}`}
-                    className=""
-                  >
-                    <SellerIdentity
-                      row={{
-                        sellerId: identity.sellerId,
-                        organizationId: identity.organizationId,
-                        organizationName: identity.organizationName,
-                        sellerName: identity.sellerName,
-                      }}
-                      sellerId={identity.sellerId}
-                      storeName={identity.organizationName}
-                      loginName={identity.sellerName}
-                      link={
-                        canOpenSellerDetails &&
-                        Boolean(identity.sellerId) &&
-                        identity.sellerId !== "platform"
-                      }
-                    />
-                  </div>
-                ))}
-              </div>
-            );
-          },
-        },
-      ]
-    : []),
+  //         render: (_, row) => {
+  //           const identities = sellerIdentitiesOf(row);
+  //           return (
+  //             <div className="min-w-[180px] space-y-2">
+  //               {/* {identities.length > 1 && (
+  //                 <div className="text-xs font-semibold text-gray-600">
+  //                   {
+  //                     new Set(identities.map((identity) => identity.sellerId))
+  //                       .size
+  //                   }{" "}
+  //                   sellers · {identities.length} stores
+  //                 </div>
+  //               )} */}
+  //               {identities.map((identity) => (
+  //                 <div
+  //                   key={`${identity.sellerId}:${identity.organizationId || identity.organizationName || "default"}`}
+  //                   className=""
+  //                 >
+  //                   <SellerIdentity
+  //                     row={{
+  //                       sellerId: identity.sellerId,
+  //                       organizationId: identity.organizationId,
+  //                       organizationName: identity.organizationName,
+  //                       sellerName: identity.sellerName,
+  //                     }}
+  //                     sellerId={identity.sellerId}
+  //                     storeName={identity.organizationName}
+  //                     loginName={identity.sellerName}
+  //                     link={
+  //                       canOpenSellerDetails &&
+  //                       Boolean(identity.sellerId) &&
+  //                       identity.sellerId !== "platform"
+  //                     }
+  //                   />
+  //                 </div>
+  //               ))}
+  //             </div>
+  //           );
+  //         },
+  //       },
+  //     ]
+  //   : []),
 
   {
     key: "items",

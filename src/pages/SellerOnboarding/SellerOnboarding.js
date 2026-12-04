@@ -5035,18 +5035,6 @@ const SellerOnboarding = () => {
                         .join(", ")}
                     />
                     <ReviewFileInput
-                      label="PAN Card Softcopy"
-                      value={
-                        kycForm.panDocumentFile?.name ||
-                        getFileNameFromUrl(documentUrls.panDocumentUrl, "-")
-                      }
-                      previewUrl={documentUrls.panDocumentUrl}
-                      onPreview={() => setReviewImagePreview({
-                        label: "PAN Card Softcopy",
-                        url: documentUrls.panDocumentUrl,
-                      })}
-                    />
-                    <ReviewFileInput
                       label="GST Certificate Softcopy"
                       value={
                         profileForm.gstCertificateFile?.name ||

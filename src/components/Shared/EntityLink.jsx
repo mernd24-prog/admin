@@ -126,7 +126,7 @@ export function OrderLink({
   className = "",
   children,
 }) {
-  if (!orderId) return <span className="text-gray-400">—</span>;
+  if (!orderId) return <span className="text-gray-400">{children || (orderNumber ? `${prefix}${orderNumber}` : "—")}</span>;
 
   const label =
     children ||
@@ -138,7 +138,7 @@ export function OrderLink({
     <Link
       to={`/app/orders/view/${encodeURIComponent(String(orderId))}`}
       className={`font-inter text-sm  text-[#252238] hover:underline ${className}`}
-      // title={`Open order ${orderNumber || orderId}`}
+      title={`Open order ${orderNumber || orderId}`}
     >
       {label}
     </Link>

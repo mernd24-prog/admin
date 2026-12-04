@@ -560,6 +560,7 @@ const Inventory = () => {
   const [adjustTarget, setAdjustTarget] = useState(null);
   const [adjusting, setAdjusting] = useState(false);
 
+  const [historySearch, setHistorySearch] = useState("");
   const [historyPage, setHistoryPage] = useState(1);
   const [historyPageSize, setHistoryPageSize] = useState(
     STOCK_HISTORY_PAGE_SIZE,
@@ -658,6 +659,7 @@ const Inventory = () => {
 
   useEffect(() => {
     setHistoryPage(1);
+    setHistorySearch("");
     setImportError("");
     setImportInfo("");
     setImportSuccess("");
@@ -699,11 +701,17 @@ const Inventory = () => {
     [detail?.transactions?.items],
   );
 
+  const filteredTransactions = useMemo(() => {
+    const query = historySearch.trim().toLowerCase();
+    return query
+      ? transactions.filter((row) => String(row.variantSku || "").toLowerCase().includes(query))
+      : transactions;
+  }, [historySearch, transactions]);
+
   const pagedTransactions = useMemo(() => {
     const offset = (historyPage - 1) * historyPageSize;
-
-    return transactions.slice(offset, offset + historyPageSize);
-  }, [historyPage, historyPageSize, transactions]);
+    return filteredTransactions.slice(offset, offset + historyPageSize);
+  }, [historyPage, historyPageSize, filteredTransactions]);
 
   const productRows = useMemo(() => {
     const grouped = groupInventoryByProduct(rows);
@@ -938,12 +946,12 @@ const Inventory = () => {
 
       // Export stock history when the History tab is active
       if (productId && activeTab === "history") {
-        if (!transactions.length) {
+        if (!filteredTransactions.length) {
           toast.info("No stock history available to export");
           return;
         }
 
-        const historyRows = transactions.map((row) => ({
+        const historyRows = filteredTransactions.map((row) => ({
           date: row.createdAt || "",
           variantSku: row.variantSku || "",
           type: row.type || "",
@@ -1698,7 +1706,13 @@ const Inventory = () => {
               columns={transactionColumns}
               data={pagedTransactions}
               loading={loading || tableTransitionLoading}
-              totalCount={transactions.length}
+              totalCount={filteredTransactions.length}
+              searchValue={historySearch}
+              onSearch={(value) => {
+                setHistorySearch(value);
+                setHistoryPage(1);
+              }}
+              searchPlaceholder="Search variant SKU"
               page={historyPage}
               pageSize={historyPageSize}
               onPageChange={(page) => {
@@ -1715,7 +1729,7 @@ const Inventory = () => {
                   <ExportButton
                     label="Export"
                     onClick={handleExport}
-                    disabled={loading || importing || transactions.length === 0}
+                    disabled={loading || importing || filteredTransactions.length === 0}
                     loading={importing}
                     title="Export stock history to Excel"
                   />
