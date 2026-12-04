@@ -1,5 +1,5 @@
 import { getProductImages } from "../../../_helpers/productMedia";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
 import Cards from "../../../components/Cards/Cards";
@@ -30,6 +30,7 @@ import {
   ContentPanel,
   ImageThumbnail,
 } from "../../../components/Shared";
+import ImageGallery from "../../../components/Atoms/ImageGallery/ImageGallery";
 import PermissionGuard from "../../../components/Atoms/PermissionGuard/PermissionGuard";
 import { ACTIONS } from "../../../_helpers/usePermission";
 import {
@@ -503,6 +504,18 @@ const ProductReviews = () => {
   const [productOptions, setProductOptions] = useState([]);
   const [selectedSellerId, setSelectedSellerId] = useState("");
   const [selectedProductId, setSelectedProductId] = useState("");
+  const [selectedImages, setSelectedImages] = useState(null);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+
+  const handleImageClick = useCallback((images) => {
+    const normalized = Array.isArray(images) ? images.filter(Boolean) : [];
+    if (!normalized.length) {
+      toast.info("No product images available.");
+      return;
+    }
+    setSelectedImages(normalized);
+    setGalleryOpen(true);
+  }, []);
 
   const isSellerPanelUser = SELLER_PANEL_ROLES.has(userData?.role);
   const sellerView = isSellerPanel();
@@ -963,6 +976,7 @@ const ProductReviews = () => {
             showZoomIcon
             showViewButton={Boolean(productImage)}
             viewButtonText="View"
+            onClick={() => handleImageClick(productImages)}
           />
         );
       },
@@ -1491,6 +1505,15 @@ const ProductReviews = () => {
         review={reviewDetailsTarget}
         onClose={() => setReviewDetailsTarget(null)}
         onModerate={handleReviewStatus}
+      />
+
+      <ImageGallery
+        images={selectedImages}
+        isOpen={galleryOpen}
+        onClose={() => {
+          setGalleryOpen(false);
+          setSelectedImages(null);
+        }}
       />
     </div>
   );
