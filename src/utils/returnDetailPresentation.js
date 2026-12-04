@@ -73,17 +73,17 @@ export const returnDetailStages = (request = {}) => {
   const inspected = doorstep ? ['passed', 'partially_passed'].includes(qc.status) && !['qc_failed', 'qc_failure_upheld'].includes(status)
     : !!request.qcAt && !['qc_failed', 'qc_failure_upheld'].includes(status);
   return [
-    { label: 'Request submitted', complete: true },
-    { label: 'Request accepted', complete: approval },
-    { label: doorstep ? 'Pickup scheduled' : 'Return shipment', complete: !!request.reverseShipment?.pickupScheduledAt || recorded(['reverse_pickup_scheduled', 'manual_ship_back', 'shipped_back']) || afterReceipt },
+    { label: 'Request Submitted', complete: true },
+    { label: 'Request Accepted', complete: approval },
+    { label: doorstep ? 'Pickup Scheduled' : 'Return Shipment', complete: !!request.reverseShipment?.pickupScheduledAt || recorded(['reverse_pickup_scheduled', 'manual_ship_back', 'shipped_back']) || afterReceipt },
     ...(doorstep ? [
-      { label: 'Doorstep QC passed', complete: inspected },
-      { label: replacement ? 'Old item collected' : 'Return item collected', complete: !!qc.collectedAt },
+      { label: 'Doorstep QC Passed', complete: inspected },
+      { label: replacement ? 'Old Item Collected' : 'Return Item Collected', complete: !!qc.collectedAt },
     ] : [
-      { label: 'Warehouse received', complete: !!request.receivedAt || afterReceipt },
-      { label: 'Warehouse QC passed', complete: inspected || ['qc_passed', 'qc_completed', 'refund_pending', 'refund_failed', 'refunded', 'replacement_requested', 'replacement_created', 'replacement_shipped', 'replacement_delivered', 'replaced'].includes(status) },
+      { label: 'Warehouse Received', complete: !!request.receivedAt || afterReceipt },
+      { label: 'Warehouse QC Passed', complete: inspected || ['qc_passed', 'qc_completed', 'refund_pending', 'refund_failed', 'refunded', 'replacement_requested', 'replacement_created', 'replacement_shipped', 'replacement_delivered', 'replaced'].includes(status) },
     ]),
-    { label: replacement ? 'Replacement delivered' : 'Refund completed', complete: replacement
+    { label: replacement ? 'Replacement Delivered' : 'Refund Completed', complete: replacement
       ? ['replacement_delivered', 'replaced'].includes(status) || ['delivered', 'completed'].includes(request.replacement?.status)
       : status === 'refunded' || request.refund?.status === 'completed' },
   ];

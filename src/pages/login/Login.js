@@ -59,6 +59,7 @@ const Login = () => {
               inputClassName={AUTH_INPUT_CLASS_NAME}
               labelClassName={AUTH_LABEL_CLASS_NAME}
               autoFocus
+              required
             />
           </div>
 
@@ -78,6 +79,7 @@ const Login = () => {
               errorMessage={auth.formErrors.password}
               inputClassName={AUTH_INPUT_CLASS_NAME}
               labelClassName={AUTH_LABEL_CLASS_NAME}
+              required
             />
           </div>
 

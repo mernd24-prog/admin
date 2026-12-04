@@ -145,8 +145,6 @@ input: (provided) => ({
     indicatorsContainer: (provided) => ({
       ...provided,
       flexShrink: 0,
-      alignSelf: shouldWrap ? "flex-start" : "center",
-      paddingTop: shouldWrap ? "4px" : 0,
     }),
 
   indicatorSeparator: () => ({

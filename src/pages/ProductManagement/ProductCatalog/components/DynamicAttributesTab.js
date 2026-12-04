@@ -53,8 +53,8 @@ const DynamicAttributesTab = ({
   }
 
   return (
-    <div className="bg-white">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4">
+    <div className="bg-white ">
+      <div className="grid grid-cols-1  md:grid-cols-2 gap-x-4 gap-y-4">
         {attributeSchema.map((field) => {
           const value = attributes[field.key];
           const label = `${field.label || field.key}${field.unit ? ` (${field.unit})` : ""}`;
@@ -80,7 +80,7 @@ const DynamicAttributesTab = ({
                 label={label}
                 required={field.required}
                 options={options}
-                isClearable="true"
+                isClearable
                 value={options.find((item) => item.value === value) || null}
                 onChange={(selected) =>
                   updateAttribute(field.key, selected?.value || "")
