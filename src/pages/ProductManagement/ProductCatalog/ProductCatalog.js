@@ -17,7 +17,13 @@ import SearchComponent from "../../../components/Atoms/New Table/NewTable";
 
 import { isSellerPanel } from "../../../_helpers/panelConfig";
 import { ACCESS_SCOPES, usePermission } from "../../../_helpers/usePermission";
-import { MdVisibility, MdEdit, MdDelete, MdCheck, MdClose } from "react-icons/md";
+import {
+  MdVisibility,
+  MdEdit,
+  MdDelete,
+  MdCheck,
+  MdClose,
+} from "react-icons/md";
 
 // Redux
 import {
@@ -269,12 +275,17 @@ const ProductCatalog = () => {
     if (!moderationTarget || !canModerateProducts) return;
     try {
       setLoading(true);
-      await dispatch(approveDisapprove({
-        id: moderationTarget._id,
-        status: decision === "approve" ? "active" : "rejected",
-        rejectionReason: decision === "reject" ? rejectionReason.trim() : null,
-      })).unwrap();
-      toast.success(decision === "approve" ? "Product approved" : "Product rejected");
+      await dispatch(
+        approveDisapprove({
+          id: moderationTarget._id,
+          status: decision === "approve" ? "active" : "rejected",
+          rejectionReason:
+            decision === "reject" ? rejectionReason.trim() : null,
+        }),
+      ).unwrap();
+      toast.success(
+        decision === "approve" ? "Product approved" : "Product rejected",
+      );
       setModerationTarget(null);
       setRejectionReason("");
       await fetchProductsList();
@@ -1104,9 +1115,11 @@ const ProductCatalog = () => {
           ) : (
             <div className="flex w-full items-center justify-center">
               <span className="whitespace-nowrap text-xs text-gray-400">
-                {getProductStatus(product) === "pending_approval"
-                  ? "Awaiting admin approval"
-                  : "-"}
+                {getProductApprovalStatus(product) === "pending"
+                  ? "Pending approval"
+                  : getProductStatus(product) === "pending_approval"
+                    ? "Awaiting admin approval"
+                    : "-"}
               </span>
             </div>
           );
@@ -1269,25 +1282,47 @@ const ProductCatalog = () => {
               ...(canModerateProducts
                 ? [
                     ...(getProductApprovalStatus(product) !== "approved"
-                      ? [{
-                          label: "Approve Product",
-                          icon: <MdCheck aria-hidden="true" size={16} className="text-green-600" />,
-                          onClick: () => {
-                            setRejectionReason("");
-                            setModerationTarget({ ...product, decision: "approve" });
+                      ? [
+                          {
+                            label: "Approve Product",
+                            icon: (
+                              <MdCheck
+                                aria-hidden="true"
+                                size={16}
+                                className="text-green-600"
+                              />
+                            ),
+                            onClick: () => {
+                              setRejectionReason("");
+                              setModerationTarget({
+                                ...product,
+                                decision: "approve",
+                              });
+                            },
                           },
-                        }]
+                        ]
                       : []),
                     ...(getProductApprovalStatus(product) !== "rejected"
-                      ? [{
-                          label: "Reject Product",
-                          icon: <MdClose aria-hidden="true" size={16} className="text-red-600" />,
-                          className: "text-red-700",
-                          onClick: () => {
-                            setRejectionReason("");
-                            setModerationTarget({ ...product, decision: "reject" });
+                      ? [
+                          {
+                            label: "Reject Product",
+                            icon: (
+                              <MdClose
+                                aria-hidden="true"
+                                size={16}
+                                className="text-red-600"
+                              />
+                            ),
+                            className: "text-red-700",
+                            onClick: () => {
+                              setRejectionReason("");
+                              setModerationTarget({
+                                ...product,
+                                decision: "reject",
+                              });
+                            },
                           },
-                        }]
+                        ]
                       : []),
                   ]
                 : []),
@@ -1311,13 +1346,47 @@ const ProductCatalog = () => {
 
       <ConfirmModal
         open={Boolean(moderationTarget)}
-        onClose={() => { if (!loading) { setModerationTarget(null); setRejectionReason(""); } }}
-        title={moderationTarget?.decision === "approve" ? "Approve product?" : "Reject product?"}
-        message={moderationTarget?.decision === "approve"
-          ? `Approve "${moderationTarget?.title || moderationTarget?.name || "this product"}"?`
-          : <div className="space-y-2"><p>Reject "{moderationTarget?.title || moderationTarget?.name || "this product"}"?</p><textarea value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} placeholder="Reason for rejection" rows={3} className="w-full rounded-md border border-gray-200 px-3 py-2 text-sm" /></div>}
-        variant={moderationTarget?.decision === "approve" ? "success" : "danger"}
-        confirmLabel={moderationTarget?.decision === "approve" ? "Approve Product" : "Reject Product"}
+        onClose={() => {
+          if (!loading) {
+            setModerationTarget(null);
+            setRejectionReason("");
+          }
+        }}
+        title={
+          moderationTarget?.decision === "approve"
+            ? "Approve product?"
+            : "Reject product?"
+        }
+        message={
+          moderationTarget?.decision === "approve" ? (
+            `Approve "${moderationTarget?.title || moderationTarget?.name || "this product"}"?`
+          ) : (
+            <div className="space-y-2">
+              <p>
+                Reject "
+                {moderationTarget?.title ||
+                  moderationTarget?.name ||
+                  "this product"}
+                "?
+              </p>
+              <textarea
+                value={rejectionReason}
+                onChange={(event) => setRejectionReason(event.target.value)}
+                placeholder="Reason for rejection"
+                rows={3}
+                className="w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+              />
+            </div>
+          )
+        }
+        variant={
+          moderationTarget?.decision === "approve" ? "success" : "danger"
+        }
+        confirmLabel={
+          moderationTarget?.decision === "approve"
+            ? "Approve Product"
+            : "Reject Product"
+        }
         loading={loading && Boolean(moderationTarget)}
         onConfirm={() => handleModerateProduct(moderationTarget?.decision)}
       />

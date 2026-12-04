@@ -343,8 +343,6 @@ function QCEvidenceUploader({
     }
   };
 
- 
-
   return (
     <div className="md:col-span-2 rounded-lg border border-dashed border-[#d8caa6] bg-[#fffaf0] p-3">
       <div className="mb-2 flex items-start justify-between gap-2">
@@ -380,7 +378,12 @@ function QCEvidenceUploader({
               key={`${url}-${index}`}
               className="relative overflow-hidden rounded-md border border-[#e7dcc2] bg-white"
             >
-              <a href={url} target="_blank" rel="noreferrer" title="Open evidence image">
+              <a
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+                title="Open evidence image"
+              >
                 <img
                   src={url}
                   alt={`QC evidence ${index + 1}`}
@@ -394,7 +397,13 @@ function QCEvidenceUploader({
               <button
                 type="button"
                 aria-label={`Remove QC evidence image ${index + 1}`}
-                onClick={() => onChange(joinEvidenceUrls(urls.filter((_, urlIndex) => urlIndex !== index)))}
+                onClick={() =>
+                  onChange(
+                    joinEvidenceUrls(
+                      urls.filter((_, urlIndex) => urlIndex !== index),
+                    ),
+                  )
+                }
                 className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-sm font-bold text-white hover:bg-black"
               >
                 ×
@@ -652,6 +661,8 @@ const Returns = () => {
   const [action, setAction] = useState(EMPTY_ACTION);
   const [exchangeFailureNoteTouched, setExchangeFailureNoteTouched] =
     useState(false);
+  const [visitConfirmationTouched, setVisitConfirmationTouched] =
+    useState(false);
   const [qcInitialItemActions, setQcInitialItemActions] = useState([]);
   const [closeFormVersion, setCloseFormVersion] = useState(0);
   const closeReturnInitialValues = useMemo(
@@ -768,6 +779,7 @@ const Returns = () => {
         return;
       }
       setExchangeFailureNoteTouched(false);
+      setVisitConfirmationTouched(false);
       const trackingOptions =
         type === "tracking" ? reverseTrackingOptions(returnRequest) : [];
       if (type === "close") {
@@ -951,6 +963,10 @@ const Returns = () => {
 
   const validateAction = () => {
     if (!returnId(action.returnRequest)) return "Return ID is missing";
+    const noteLength = (formAction.note || "").trim().length;
+    if (noteLength > 0 && noteLength < 3)
+      return "Note must be at least 3 characters";
+    if (noteLength > 500) return "Note must be at most 500 characters";
     if (collectionConfirmationOnly && !action.collectionConfirmed)
       return "Confirm physical collection of the inspected items";
     if (action.type === "visit" && !action.courierAtDoorstep)
@@ -1066,7 +1082,7 @@ const Returns = () => {
       ["pickup_failed", "failed"].includes(action.shipmentStatus) &&
       !action.note?.trim()
     )
-      return "Explain why the pickup could not be completed";
+      return "This field is required";
     if (action.type === "tracking" && !action.shipmentStatus)
       return "Shipment status is required";
     if (
@@ -1107,6 +1123,15 @@ const Returns = () => {
     if (action.type === "exchange_failure") {
       setExchangeFailureNoteTouched(true);
     }
+    if (action.type === "visit") {
+      setVisitConfirmationTouched(true);
+    }
+    if (
+      action.type === "tracking" &&
+      ["pickup_failed", "failed"].includes(action.shipmentStatus)
+    ) {
+      reverseTrackingFormik.setFieldTouched("note", true, false);
+    }
     if (
       isSeller &&
       isAdminOnlyReturnAction(action.type, action.returnRequest)
@@ -1116,7 +1141,13 @@ const Returns = () => {
     }
     const validationMessage = validateAction();
     if (validationMessage) {
-      if (action.type === "exchange_failure") return;
+      if (
+        action.type === "exchange_failure" ||
+        action.type === "visit" ||
+        validationMessage.startsWith("Note must be") ||
+        validationMessage === "This field is required"
+      )
+        return;
       toast.error(validationMessage);
       return;
     }
@@ -1213,6 +1244,7 @@ const Returns = () => {
     qcFormik.resetForm();
     setAction(EMPTY_ACTION);
     setExchangeFailureNoteTouched(false);
+    setVisitConfirmationTouched(false);
   }, [
     closeReturnFormik.resetForm,
     rejectReturnFormik.resetForm,
@@ -3227,13 +3259,12 @@ const Returns = () => {
                 : "Continue"
         }
         submitDisabled={
-          (action.type === "visit" && !action.courierAtDoorstep) ||
-          (collectionConfirmationOnly &&
-            (!action.collectionConfirmed ||
-              (isDoorstepExchange(action.returnRequest) &&
-                (!action.replacementReady ||
-                  !action.replacementInspected ||
-                  !action.customerAccepted))))
+          collectionConfirmationOnly &&
+          (!action.collectionConfirmed ||
+            (isDoorstepExchange(action.returnRequest) &&
+              (!action.replacementReady ||
+                !action.replacementInspected ||
+                !action.customerAccepted)))
         }
         closeButtonText={exchangeContextId ? "Back to Exchange" : "Cancel"}
         loading={loading}
@@ -3527,7 +3558,7 @@ const Returns = () => {
                   label="Note"
                   name="note"
                   type="textarea"
-                  showLengthCount = {true}
+                  showLengthCount={true}
                   maxLength={250}
                   minLength={3}
                   value={formAction.note}
@@ -3551,7 +3582,7 @@ const Returns = () => {
                 <FormInput
                   label="Note"
                   name="note"
-                     showLengthCount = {true}
+                  showLengthCount={true}
                   maxLength={250}
                   minLength={3}
                   limitMessage="Note cannot exceed 250 characters"
@@ -3895,9 +3926,14 @@ const Returns = () => {
             >
               {isDoorstepReturn(action.returnRequest) &&
               !action.returnRequest.collectionQc?.collectedAt ? (
-                <p className="text-sm text-gray-700">
-                  Explain the failed visit in the required note below.
-                </p>
+                !(
+                  reverseTrackingFormik.touched.note &&
+                  !(formAction.note || "").trim()
+                ) && (
+                  <p className="text-sm text-gray-700">
+                    Explain the failed visit in the required note below.
+                  </p>
+                )
               ) : (
                 <FormSelectGroup
                   wrapSingleValue
@@ -3979,6 +4015,11 @@ const Returns = () => {
                   </span>
                 </span>
               </label>
+              {visitConfirmationTouched && !action.courierAtDoorstep && (
+                <p className="mt-2 text-sm text-red-600">
+                  This field is required
+                </p>
+              )}
               <p className="mt-3 text-xs leading-5 text-gray-500">
                 If the courier has not arrived, close this form and wait. Use
                 the pickup-failure action only when the scheduled visit could
@@ -4837,7 +4878,12 @@ const Returns = () => {
                 type="textarea"
                 maxLength={500}
                 minLength={3}
-                limitMessage="Note must be between 3 and 500 characters."
+                limitMessage={
+                  action.type === "tracking" &&
+                  ["pickup_failed", "failed"].includes(action.shipmentStatus)
+                    ? "Reason must be between 3 and 500 characters."
+                    : "Note must be between 3 and 500 characters."
+                }
                 showLengthCount={true}
                 value={formAction.note}
                 onChange={(event) => {
@@ -4873,22 +4919,22 @@ const Returns = () => {
                   action.type === "exchange_failure"
                     ? () => setExchangeFailureNoteTouched(true)
                     : action.type === "approve"
-                    ? approveReturnFormik.handleBlur
-                    : action.type === "schedule"
-                      ? scheduleReturnFormik.handleBlur
-                      : action.type === "close"
-                        ? closeReturnFormik.handleBlur
-                        : action.type === "reject"
-                          ? rejectReturnFormik.handleBlur
-                          : action.type === "replacement_request"
-                            ? replacementRequestFormik.handleBlur
-                            : action.type === "tracking"
-                              ? reverseTrackingFormik.handleBlur
-                              : ["qc", "qc_evidence", "qc_decision"].includes(
-                                    action.type,
-                                  )
-                                ? qcFormik.handleBlur
-                                : undefined
+                      ? approveReturnFormik.handleBlur
+                      : action.type === "schedule"
+                        ? scheduleReturnFormik.handleBlur
+                        : action.type === "close"
+                          ? closeReturnFormik.handleBlur
+                          : action.type === "reject"
+                            ? rejectReturnFormik.handleBlur
+                            : action.type === "replacement_request"
+                              ? replacementRequestFormik.handleBlur
+                              : action.type === "tracking"
+                                ? reverseTrackingFormik.handleBlur
+                                : ["qc", "qc_evidence", "qc_decision"].includes(
+                                      action.type,
+                                    )
+                                  ? qcFormik.handleBlur
+                                  : undefined
                 }
                 error={
                   action.type === "exchange_failure" &&
@@ -4899,32 +4945,50 @@ const Returns = () => {
                         exchangeFailureNoteTouched &&
                         (formAction.note || "").trim().length < 3
                       ? "Enter at least 3 characters."
-                    : action.type === "exchange_failure" &&
-                        exchangeFailureNoteTouched &&
-                        (formAction.note || "").trim().length > 500
-                      ? "Note must be 500 characters or fewer."
-                      : action.type === "approve" && approveReturnFormik.touched.note
-                    ? approveReturnFormik.errors.note
-                    : action.type === "schedule" &&
-                        scheduleReturnFormik.touched.note
-                      ? scheduleReturnFormik.errors.note
-                      : action.type === "close" &&
-                          closeReturnFormik.touched.note
-                        ? closeReturnFormik.errors.note
-                        : action.type === "reject" &&
-                            rejectReturnFormik.touched.note
-                          ? rejectReturnFormik.errors.note
-                          : action.type === "replacement_request" &&
-                              replacementRequestFormik.touched.note
-                            ? replacementRequestFormik.errors.note
-                            : action.type === "tracking" &&
-                                reverseTrackingFormik.touched.note
-                              ? reverseTrackingFormik.errors.note
-                              : ["qc", "qc_evidence", "qc_decision"].includes(
-                                    action.type,
-                                  ) && qcFormik.touched.note
-                                ? qcFormik.errors.note
-                                : ""
+                      : action.type === "exchange_failure" &&
+                          exchangeFailureNoteTouched &&
+                          (formAction.note || "").trim().length > 500
+                        ? "Note must be 500 characters or fewer."
+                        : action.type === "tracking" &&
+                            ["pickup_failed", "failed"].includes(
+                              action.shipmentStatus,
+                            ) &&
+                            reverseTrackingFormik.touched.note &&
+                            !(formAction.note || "").trim()
+                          ? "This field is required"
+                          : action.type === "tracking" &&
+                              ["pickup_failed", "failed"].includes(
+                                action.shipmentStatus,
+                              ) &&
+                              reverseTrackingFormik.touched.note &&
+                              (formAction.note || "").trim().length < 3
+                            ? "Reason must be at least 3 characters"
+                            : action.type === "approve" &&
+                                approveReturnFormik.touched.note
+                              ? approveReturnFormik.errors.note
+                              : action.type === "schedule" &&
+                                  scheduleReturnFormik.touched.note
+                                ? scheduleReturnFormik.errors.note
+                                : action.type === "close" &&
+                                    closeReturnFormik.touched.note
+                                  ? closeReturnFormik.errors.note
+                                  : action.type === "reject" &&
+                                      rejectReturnFormik.touched.note
+                                    ? rejectReturnFormik.errors.note
+                                    : action.type === "replacement_request" &&
+                                        replacementRequestFormik.touched.note
+                                      ? replacementRequestFormik.errors.note
+                                      : action.type === "tracking" &&
+                                          reverseTrackingFormik.touched.note
+                                        ? reverseTrackingFormik.errors.note
+                                        : [
+                                              "qc",
+                                              "qc_evidence",
+                                              "qc_decision",
+                                            ].includes(action.type) &&
+                                            qcFormik.touched.note
+                                          ? qcFormik.errors.note
+                                          : ""
                 }
                 placeholder={
                   action.type === "tracking" &&
