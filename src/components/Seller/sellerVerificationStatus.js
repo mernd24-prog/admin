@@ -10,12 +10,18 @@ export const VERIFICATION_PENDING_CASES = [
   "pending",
   "kyc_approved_bank_pending",
   "bank_approved_kyc_pending",
+  "store_approval_pending",
 ];
 
 export const VERIFICATION_APPROVED_CASES = [
   "both_approved",
   "already_approved",
 ];
+
+export const hasApprovedSellerOrganization = (flowState = {}) =>
+  flowState.hasApprovedOrganization === true ||
+  flowState.organizationSummary?.hasApprovedOrganization === true ||
+  flowState.onboarding?.organizationSummary?.hasApprovedOrganization === true;
 
 export const getVerificationCase = (flowState) => {
   if (!flowState) return null;
@@ -48,6 +54,8 @@ export const getVerificationCase = (flowState) => {
     (bankStatus === "not_submitted" && bankDetailsCompleted);
 
   const isFullyApproved = kycApproved && bankApproved;
+
+  if (isFullyApproved && !hasApprovedSellerOrganization(flowState)) return "store_approval_pending";
 
   if (isFullyApproved && approvalModalSeen) return "already_approved";
   if (isFullyApproved) return "both_approved";

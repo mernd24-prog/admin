@@ -70,6 +70,14 @@ const getRejectionReason = (flowState, verificationCase) => {
 };
 
 const getPendingCopy = (verificationCase) => {
+  if (verificationCase === "store_approval_pending") {
+    return {
+      title: "Store Approval Pending",
+      subtitleTitle: "KYC and Bank Verified",
+      description: "Your KYC and bank details are verified. Your store is awaiting admin approval. Dashboard access will be available once a store is approved.",
+    };
+  }
+
   if (verificationCase === "kyc_approved_bank_pending") {
     return {
       title: "Bank Verification Pending",

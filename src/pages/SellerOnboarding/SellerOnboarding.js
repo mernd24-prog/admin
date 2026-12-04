@@ -1,3 +1,4 @@
+import { routeOnboardingError, onboardingErrorField } from "./utils/onboardingErrorRouting";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -2219,7 +2220,7 @@ const SellerOnboarding = () => {
   const setBackendFieldErrors = (details, setErrors) => {
     const nextErrors = {};
     details.forEach((detail) => {
-      const field = getBackendDetailField(detail);
+      const field = onboardingErrorField(getBackendDetailField(detail));
       if (field) {
         nextErrors[field] =
           field === "supportEmail"
@@ -2231,6 +2232,16 @@ const SellerOnboarding = () => {
     if (Object.keys(nextErrors).length > 0) {
       scrollToFirstValidationError(nextErrors);
     }
+  };
+
+  const handleOnboardingError = (error, fallbackMessage, currentStep) => {
+    const parsed = parseApiError(error, fallbackMessage);
+    const { groups, step: errorStep } = routeOnboardingError(parsed, currentStep, getBackendDetailField);
+    if (groups[1].length) setBackendFieldErrors(groups[1], setKycErrors);
+    const profileDetails = [...groups[2], ...groups[3]];
+    if (profileDetails.length) setBackendFieldErrors(profileDetails, setProfileErrors);
+    setStep(errorStep);
+    toast.error(parsed.message);
   };
 
   const getResponseData = (response = {}) =>
@@ -2987,6 +2998,7 @@ const SellerOnboarding = () => {
       return nextForm;
     });
     setProfileErrors((prev) => ({ ...prev, [name]: null }));
+    if (name === "gstNumber") setKycErrors((prev) => ({ ...prev, gstNumber: null }));
   };
   const onAddressSelectChange =
     (field, resetFields = []) =>
@@ -3571,9 +3583,7 @@ const SellerOnboarding = () => {
       await dispatch(fetchAuthStatus({ token: onboardingToken })).unwrap();
       setStep(2);
     } catch (error) {
-      const parsed = parseApiError(error, "Unable to submit KYC details");
-      setBackendFieldErrors(parsed.details, setKycErrors);
-      toast.error(parsed.message);
+      handleOnboardingError(error, "Unable to submit KYC details", 1);
     } finally {
       setPageLoading(false);
     }
@@ -3606,23 +3616,7 @@ const SellerOnboarding = () => {
       await dispatch(fetchAuthStatus({ token: onboardingToken })).unwrap();
       setStep(3);
     } catch (error) {
-      const parsed = parseApiError(error, "Unable to save business details");
-      const kycDetails = (parsed.details || []).filter((detail) =>
-        ["panNumber", "aadhaarNumber", "legalName"].includes(
-          getBackendDetailField(detail),
-        ),
-      );
-      const profileDetails = (parsed.details || []).filter(
-        (detail) =>
-          !["panNumber", "aadhaarNumber", "legalName"].includes(
-            getBackendDetailField(detail),
-          ),
-      );
-      if (kycDetails.length) setBackendFieldErrors(kycDetails, setKycErrors);
-      if (profileDetails.length)
-        setBackendFieldErrors(profileDetails, setProfileErrors);
-      setStep(profileDetails.length ? 2 : 1);
-      toast.error(parsed.message);
+      handleOnboardingError(error, "Unable to save business details", 2);
     } finally {
       setPageLoading(false);
     }
@@ -3735,57 +3729,7 @@ const SellerOnboarding = () => {
       await dispatch(fetchAuthStatus({ token: onboardingToken })).unwrap();
       setStep(4);
     } catch (error) {
-      const parsed = parseApiError(error, "Unable to save bank details");
-      setBackendFieldErrors(parsed.details, setProfileErrors);
-
-      const hasGstFieldError = (parsed.details || []).some(
-        (d) => getBackendDetailField(d) === "gstNumber",
-      );
-      const isGstinConflictMessage =
-        !parsed.details?.length &&
-        /gstin|gst/i.test(parsed.message) &&
-        /linked|already|duplicate/i.test(parsed.message);
-      const addressField = (parsed.details || [])
-        .map(getBackendDetailField)
-        .find((field) =>
-          [
-            "businessAddressLine1",
-            "businessAddressLine2",
-            "businessAddressCity",
-            "businessAddressState",
-            "businessAddressCountry",
-            "businessAddressPostalCode",
-            "pickupLine1",
-            "pickupLine2",
-            "pickupCity",
-            "pickupState",
-            "pickupCountry",
-            "pickupPostalCode",
-          ].includes(field),
-        );
-
-      if (addressField) {
-        setStep(2);
-        setTimeout(() => {
-          const input = document.querySelector(`[name="${addressField}"]`);
-          input?.scrollIntoView({ behavior: "smooth", block: "center" });
-          input?.focus();
-        }, 150);
-      } else if (hasGstFieldError || isGstinConflictMessage) {
-        if (isGstinConflictMessage) {
-          setProfileErrors((prev) => ({ ...prev, gstNumber: parsed.message }));
-        }
-        setStep(2);
-        setTimeout(() => {
-          gstNumberRef.current?.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
-          gstNumberRef.current?.focus();
-        }, 150);
-      }
-
-      toast.error(parsed.message);
+      handleOnboardingError(error, "Unable to save bank details", 3);
     } finally {
       setPageLoading(false);
     }
@@ -3850,49 +3794,7 @@ const SellerOnboarding = () => {
       toast.success("Onboarding submitted for approval");
       navigate(AUTH_ROUTES.ONBOARDING_COMPLETE, { replace: true });
     } catch (error) {
-      const parsed = parseApiError(error, "Unable to submit business profile");
-      const kycDetails = (parsed.details || []).filter((detail) =>
-        ["panNumber", "aadhaarNumber", "legalName"].includes(
-          getBackendDetailField(detail),
-        ),
-      );
-      const profileDetails = (parsed.details || []).filter(
-        (detail) =>
-          !["panNumber", "aadhaarNumber", "legalName"].includes(
-            getBackendDetailField(detail),
-          ),
-      );
-      if (kycDetails.length) setBackendFieldErrors(kycDetails, setKycErrors);
-      if (profileDetails.length)
-        setBackendFieldErrors(profileDetails, setProfileErrors);
-
-      const hasGstFieldError = profileDetails.some(
-        (d) => getBackendDetailField(d) === "gstNumber",
-      );
-      const isGstinConflictMessage =
-        !parsed.details?.length &&
-        /gstin|gst/i.test(parsed.message) &&
-        /linked|already|duplicate|exist/i.test(parsed.message);
-
-      if (isGstinConflictMessage) {
-        setProfileErrors((prev) => ({ ...prev, gstNumber: parsed.message }));
-      }
-
-      const shouldGoToBusinessStep =
-        profileDetails.length > 0 || hasGstFieldError || isGstinConflictMessage;
-      setStep(shouldGoToBusinessStep ? 2 : 1);
-
-      if (hasGstFieldError || isGstinConflictMessage) {
-        setTimeout(() => {
-          gstNumberRef.current?.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
-          gstNumberRef.current?.focus();
-        }, 150);
-      }
-
-      toast.error(parsed.message);
+      handleOnboardingError(error, "Unable to submit business profile", 4);
     } finally {
       setPageLoading(false);
     }
