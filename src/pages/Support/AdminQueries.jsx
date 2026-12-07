@@ -33,6 +33,7 @@ import FormInput from "../../components/Atoms/FormInput/FormInput";
 const TABS = [
   { value: "customer", label: "Customer Queries" },
   { value: "seller", label: "Seller Queries" },
+  { value: "public", label: "Public Queries" },
 ];
 
 const getStatusHistory = (query = {}) =>

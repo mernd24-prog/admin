@@ -638,12 +638,13 @@ const ProductCatalog = () => {
     });
   };
 
+  const [deactivationReason, setDeactivationReason] = useState("");
   const executeToggleStatus = async (product, nextStatus) => {
     const apiPayload = {
       _id: [product?._id],
       status: nextStatus,
       isDisable: nextStatus !== "active",
-      reason: "product_status_toggle",
+      reason: !isSellerPanelUser && nextStatus === "inactive" ? deactivationReason.trim() : "product_status_toggle",
     };
 
     const response = await dispatch(
@@ -670,7 +671,7 @@ const ProductCatalog = () => {
       _id: productIds,
       status: nextStatus,
       isDisable: nextStatus !== "active",
-      reason: "product_bulk_status_toggle",
+      reason: !isSellerPanelUser && nextStatus === "inactive" ? deactivationReason.trim() : "product_bulk_status_toggle",
     };
 
     const response = await dispatch(
@@ -832,6 +833,10 @@ const ProductCatalog = () => {
   };
 
   const handleStatusConfirm = async () => {
+    if (!isSellerPanelUser && statusConfirmation.nextStatus === "inactive" && !deactivationReason.trim()) {
+      toast.error("Please enter a reason for deactivation.");
+      return;
+    }
     try {
       setLoading(true);
 
@@ -851,6 +856,7 @@ const ProductCatalog = () => {
       }
 
       await fetchProductsList();
+      setDeactivationReason("");
     } catch (error) {
       toast.error(error?.message || error || "Action failed.");
     } finally {
@@ -1428,7 +1434,22 @@ const ProductCatalog = () => {
         confirmLabel={statusConfirmation.confirmLabel}
         loading={loading && statusConfirmation.open}
         onConfirm={handleStatusConfirm}
-      />
+      >
+        {!isSellerPanelUser && statusConfirmation.nextStatus === "inactive" && (
+          <label className="block text-sm font-medium">
+            Reason for deactivation
+            <textarea
+              value={deactivationReason}
+              onChange={(event) => setDeactivationReason(event.target.value)}
+              maxLength={1000}
+              rows={3}
+              required
+              className="mt-2 w-full rounded-lg border border-gray-300 p-3"
+              placeholder="Explain why this product is being deactivated. This reason will be shared with the seller."
+            />
+          </label>
+        )}
+      </ConfirmModal>
 
       <ConfirmModal
         open={duplicateConfirmation.open}
