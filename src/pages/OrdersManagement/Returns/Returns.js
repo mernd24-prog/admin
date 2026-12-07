@@ -331,6 +331,7 @@ function QCEvidenceUploader({
     try {
       const uploadedUrls = await uploadFileMulti(files, "RETURN_QC");
       onChange(joinEvidenceUrls([...urls, ...uploadedUrls]));
+      onBlur?.();
       toast.success(
         `${uploadedUrls.length} evidence image${uploadedUrls.length === 1 ? "" : "s"} uploaded`,
       );
@@ -344,76 +345,80 @@ function QCEvidenceUploader({
   };
 
   return (
-    <div className="md:col-span-2 rounded-lg border border-dashed border-[#d8caa6] bg-[#fffaf0] p-3">
-      <div className="mb-2 flex items-start justify-between gap-2">
-        <div>
-          <div className="text-sm font-semibold text-gray-800">
-            QC evidence images{" "}
-            {required ? <span className="text-red-500">*</span> : null}
-          </div>
-          <div className="text-xs text-gray-500">
-            Upload product condition photos. URLs are saved automatically after
-            upload.
-          </div>
-        </div>
-        <label
-          className={`inline-flex shrink-0 cursor-pointer items-center rounded-md border border-[#CE9F2D] px-3 py-2 text-xs font-semibold text-[#8A5A00] ${uploading ? "pointer-events-none opacity-60" : "bg-white hover:bg-[#fff3d6]"}`}
-        >
-          {uploading ? "Uploading..." : "Upload images"}
-          <input
-            type="file"
-            accept="image/*"
-            multiple
-            className="hidden"
-            onChange={handleUpload}
-            disabled={uploading}
-          />
-        </label>
-      </div>
-
-      {urls.length > 0 ? (
-        <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-          {urls.map((url, index) => (
-            <div
-              key={`${url}-${index}`}
-              className="relative overflow-hidden rounded-md border border-[#e7dcc2] bg-white"
-            >
-              <a
-                href={url}
-                target="_blank"
-                rel="noreferrer"
-                title="Open evidence image"
-              >
-                <img
-                  src={url}
-                  alt={`QC evidence ${index + 1}`}
-                  loading="lazy"
-                  className="h-28 w-full object-cover"
-                  onError={(event) => {
-                    event.currentTarget.style.display = "none";
-                  }}
-                />
-              </a>
-              <button
-                type="button"
-                aria-label={`Remove QC evidence image ${index + 1}`}
-                onClick={() =>
-                  onChange(
-                    joinEvidenceUrls(
-                      urls.filter((_, urlIndex) => urlIndex !== index),
-                    ),
-                  )
-                }
-                className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-sm font-bold text-white hover:bg-black"
-              >
-                ×
-              </button>
+    <div className="md:col-span-2">
+      <div
+        className={`rounded-lg border border-dashed p-3 ${error ? "border-red-400 bg-red-50/40" : "border-[#d8caa6] bg-[#fffaf0]"}`}
+      >
+        <div className="mb-2 flex items-start justify-between gap-2">
+          <div>
+            <div className="text-sm font-semibold text-gray-800">
+              QC evidence images{" "}
+              {required ? <span className="text-red-500">*</span> : null}
             </div>
-          ))}
+            <div className="text-xs text-gray-500">
+              Upload product condition photos. URLs are saved automatically
+              after upload.
+            </div>
+          </div>
+          <label
+            className={`inline-flex shrink-0 cursor-pointer items-center rounded-md border border-[#CE9F2D] px-3 py-2 text-xs font-semibold text-[#8A5A00] ${uploading ? "pointer-events-none opacity-60" : "bg-white hover:bg-[#fff3d6]"}`}
+          >
+            {uploading ? "Uploading..." : "Upload images"}
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={handleUpload}
+              disabled={uploading}
+            />
+          </label>
         </div>
-      ) : null}
 
-      {/* <Input
+        {urls.length > 0 ? (
+          <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+            {urls.map((url, index) => (
+              <div
+                key={`${url}-${index}`}
+                className="relative overflow-hidden rounded-md border border-[#e7dcc2] bg-white"
+              >
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Open evidence image"
+                >
+                  <img
+                    src={url}
+                    alt={`QC evidence ${index + 1}`}
+                    loading="lazy"
+                    className="h-28 w-full object-cover"
+                    onError={(event) => {
+                      event.currentTarget.style.display = "none";
+                    }}
+                  />
+                </a>
+                <button
+                  type="button"
+                  aria-label={`Remove QC evidence image ${index + 1}`}
+                  onClick={() => {
+                    onChange(
+                      joinEvidenceUrls(
+                        urls.filter((_, urlIndex) => urlIndex !== index),
+                      ),
+                    );
+                    onBlur?.();
+                  }}
+                  className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-sm font-bold text-white hover:bg-black"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {/* <Input
         type="textarea"
         labelName="Or paste inspection photo links (one per line)"
         value={value}
@@ -424,6 +429,12 @@ function QCEvidenceUploader({
         limitMessage="Each evidence URL must be a valid HTTP/HTTPS URL of at most 2048 characters."
         error={error}
       /> */}
+      </div>
+      {error ? (
+        <p className="admin-field-error" role="alert">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -4553,9 +4564,13 @@ const Returns = () => {
                                 updateItemAction(index, "photos", value)
                               }
                               onBlur={() =>
+                                // Don't re-validate here: setFieldValue already
+                                // validated with the new photos, and a second
+                                // validation would use stale values.
                                 qcFormik.setFieldTouched(
                                   `itemActions[${index}].photos`,
                                   true,
+                                  false,
                                 )
                               }
                               error={
