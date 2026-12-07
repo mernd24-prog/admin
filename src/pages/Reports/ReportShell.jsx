@@ -172,7 +172,7 @@ const listFrom = (value) => {
 const fetchJson = async (endpoint, params = {}) =>
   unwrapData(await axiosPrivate.get(endpoint, { params }));
 
-const fetchAllLowStockProducts = async () => {
+const fetchAllInventoryProducts = async () => {
   const products = [];
   const seen = new Set();
   for (let page = 1; ; page += 1) {
@@ -190,14 +190,7 @@ const fetchAllLowStockProducts = async () => {
       seen.add(String(product._id || product.id));
       products.push(product);
     }
-    if (batch.length < 200)
-      return products.filter(
-        (product) =>
-          Math.max(
-            0,
-            asNumber(product.stock) - asNumber(product.reservedStock),
-          ) <= Number(product.inventorySettings?.lowStockThreshold ?? 5),
-      );
+    if (batch.length < 200) return products;
     if (!fresh.length)
       throw new Error(
         "Inventory pagination did not advance. Please refresh the report.",
@@ -890,6 +883,8 @@ const PerformanceOverview = ({
   lineFormatter = formatNumber,
   includeZeroRows = false,
   productCategories = false,
+  emptyTitle = "No inventory stock growth",
+  emptyText = "There is no performance data for the selected date range.",
 }) => {
   const loading = useContext(ReportLoadingContext);
   const chartRows = includeZeroRows
@@ -1098,8 +1093,8 @@ const PerformanceOverview = ({
           </div>
         ) : (
           <EmptyPanel
-            title="No inventory stock growth"
-            text="There is no performance data for the selected date range."
+            title={emptyTitle}
+            text={emptyText}
           />
         )}
       </div>
@@ -2396,9 +2391,14 @@ export const InventoryAnalytics = () => {
   const loadData = useCallback(async () => {
     const [stats, products] = await Promise.all([
       fetchJson(ENDPOINTS.products.inventoryStats),
-      fetchAllLowStockProducts(),
+      fetchAllInventoryProducts(),
     ]);
-    return { stats, lowStock: products };
+    const lowStock = products.filter(
+      (product) =>
+        Math.max(0, asNumber(product.stock) - asNumber(product.reservedStock)) <=
+        Number(product.inventorySettings?.lowStockThreshold ?? 5),
+    );
+    return { stats, products, lowStock };
   }, []);
 
   const { data, loading, error, refresh } = useApiReport(loadData, filters);
@@ -2409,7 +2409,7 @@ export const InventoryAnalytics = () => {
    * Product-level data
    * Used for the UI table and graph.
    */
-  const lowStockRows = listFrom(data.lowStock).map((product) => ({
+  const inventoryRows = listFrom(data.products).map((product) => ({
     id: product._id || product.id,
 
     productTitle: product.title || product.name || "Untitled",
@@ -2763,9 +2763,12 @@ export const InventoryAnalytics = () => {
       <div className="space-y-4">
         {/* Product-level graph */}
         <PerformanceOverview
-          title="Inventory Stock Growth"
+          title="Current Stock by Product"
           productCategories
-          rows={lowStockRows}
+          includeZeroRows
+          emptyTitle="No inventory products"
+          emptyText="Inventory products will appear here once they are added."
+          rows={inventoryRows}
           barKey="stock"
           lineKey="availableStock"
           barLabel="Stock"

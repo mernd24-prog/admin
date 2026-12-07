@@ -250,13 +250,27 @@ const statusStyle = (status = "") => {
   return "border-amber-100 bg-amber-50 text-amber-600";
 };
 
+const chartAxisFormatter = new Intl.NumberFormat("en-IN", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
 const STATUS_COLORS = {
-  delivered: "#37B446",
-  processing: "#E79A12",
-  shipped: "#1F1B5F",
-  cancelled: "#FF453D",
+  payment_failed: "#0DB35B",
+  confirmed: "#D6A323",
+  fulfilled: "#1F1B5F",
+  return_approved: "#FF453D",
+  delivered: "#527A32",
+  processing: "#EA7514",
+  shipped: "#2878C8",
+  cancelled: "#A13BA8",
   returned: "#24B8C3",
-  pending: "#D6A323",
+  pending: "#7A6C59",
+  pending_payment: "#64748B",
+  placed: "#B64D70",
+  packed: "#7255C5",
+  refunded: "#087F80",
+  partially_refunded: "#B06D38",
 };
 
 const RoundedDashboardBar = ({ x, y, width, height, fill, shadowId }) => {
@@ -896,7 +910,7 @@ export default function Dashboard() {
           name,
           label: row.label || name.replace(/_/g, " "),
           value: asNumber(row.value ?? row.total ?? row.count),
-          color: row.color || STATUS_COLORS[name] || STATUS_COLORS.pending,
+          color: STATUS_COLORS[name] || row.color || STATUS_COLORS.pending,
         };
       });
     }
@@ -1160,7 +1174,7 @@ export default function Dashboard() {
                     margin={{
                       top: 10,
                       right: 12,
-                      left: -16,
+                      left: 8,
                       bottom: 0,
                     }}
                   >
@@ -1237,6 +1251,9 @@ export default function Dashboard() {
                     />
 
                     <YAxis
+                      width={64}
+                      tickMargin={8}
+                      tickFormatter={(value) => chartAxisFormatter.format(asNumber(value))}
                       axisLine={false}
                       tickLine={false}
                       tick={{
@@ -1287,7 +1304,7 @@ export default function Dashboard() {
                     margin={{
                       top: 10,
                       right: 12,
-                      left: -16,
+                      left: 8,
                       bottom: 0,
                     }}
                   >
@@ -1338,6 +1355,9 @@ export default function Dashboard() {
                     />
 
                     <YAxis
+                      width={64}
+                      tickMargin={8}
+                      tickFormatter={(value) => chartAxisFormatter.format(asNumber(value))}
                       axisLine={false}
                       tickLine={false}
                       tick={{
@@ -1450,7 +1470,7 @@ export default function Dashboard() {
                 </div>
 
                 <div className="space-y-3">
-                  {statusRows.slice(0, 5).map((row) => (
+                  {statusRows.map((row) => (
                     <div
                       key={row.name}
                       className="flex items-center justify-between gap-3 text-[11px]"
