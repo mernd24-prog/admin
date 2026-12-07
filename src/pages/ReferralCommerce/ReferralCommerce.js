@@ -1,4 +1,7 @@
-import { getProductSellingPricing, getProductPoolPriceLimit } from "../../utils/productSpecialPrice";
+import {
+  getProductSellingPricing,
+  getProductPoolPriceLimit,
+} from "../../utils/productSpecialPrice";
 import { referralPartnerIdentity } from "../../utils/referralPartnerIdentity";
 import PermissionGuard from "../../components/Atoms/PermissionGuard/PermissionGuard";
 import { usePermission } from "../../_helpers/usePermission";
@@ -79,6 +82,7 @@ import { ENDPOINTS } from "../../_helpers/endpoints";
 import OrangeButton from "../../components/Atoms/buttons/OrangeButton";
 import FilterSelect from "../../components/Atoms/FilterSelect/FilterSelect";
 import {
+  ContentPanel,
   FilterBar,
   OrderLink,
   PageHeader,
@@ -696,7 +700,9 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
     ? getProductSellingPricing(selectedProduct)
     : null;
 
-  const poolPriceLimit = selectedProduct ? getProductPoolPriceLimit(selectedProduct) : null;
+  const poolPriceLimit = selectedProduct
+    ? getProductPoolPriceLimit(selectedProduct)
+    : null;
 
   const selectedStore = useMemo(() => {
     return (
@@ -713,9 +719,12 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
     if (!can("referral", "update")) return;
 
     const amountValue = Number(form.amountValue);
-    const maximumAmount = form.amountType === "percentage"
-      ? form.maximumAmount === "" ? 0 : Number(form.maximumAmount)
-      : 0;
+    const maximumAmount =
+      form.amountType === "percentage"
+        ? form.maximumAmount === ""
+          ? 0
+          : Number(form.maximumAmount)
+        : 0;
 
     const nextErrors = {};
     if (!form.storeKey) nextErrors.storeKey = "Please select a store";
@@ -723,7 +732,8 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
     if (form.amountValue === "") {
       nextErrors.amountValue = "Please enter the referral amount";
     } else if (!Number.isFinite(amountValue) || amountValue < 0) {
-      nextErrors.amountValue = "Referral amount must be a valid positive number";
+      nextErrors.amountValue =
+        "Referral amount must be a valid positive number";
     } else if (form.amountType === "percentage" && amountValue > 100) {
       nextErrors.amountValue = "Percentage must be between 0 and 100";
     }
@@ -736,11 +746,21 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
 
     if (form.active && poolPriceLimit === null) {
       nextErrors.productId = "Select a product with a valid selling price";
-    } else if (form.active && form.amountType === "fixed_amount" && amountValue > poolPriceLimit) {
+    } else if (
+      form.active &&
+      form.amountType === "fixed_amount" &&
+      amountValue > poolPriceLimit
+    ) {
       nextErrors.amountValue = `Pool cannot exceed ₹${poolPriceLimit.toLocaleString("en-IN")} (lowest active variant selling price)`;
     }
-    for (const [field, value] of [["amountValue", amountValue], ["maximumAmount", maximumAmount]]) {
-      if (Number.isFinite(value) && Math.abs(value * 100 - Math.round(value * 100)) > 0.000001) {
+    for (const [field, value] of [
+      ["amountValue", amountValue],
+      ["maximumAmount", maximumAmount],
+    ]) {
+      if (
+        Number.isFinite(value) &&
+        Math.abs(value * 100 - Math.round(value * 100)) > 0.000001
+      ) {
         nextErrors[field] = "Use at most two decimal places";
       }
     }
@@ -817,7 +837,9 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
   const handleToggleStatus = async (row) => {
     if (!can("referral", "update")) return;
     if (row.amountValue == null || row.amountValue === "") {
-      toast.error("Pool amount is missing. Edit and save the pool before changing its status.");
+      toast.error(
+        "Pool amount is missing. Edit and save the pool before changing its status.",
+      );
       return;
     }
     const rowId = getId(row) || row.productId;
@@ -892,7 +914,7 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
       amountType: row.amountType || "fixed_amount",
       amountValue: row.amountValue ?? "",
       maximumAmount:
-        row.amountType === "percentage" ? row.maximumAmount ?? "" : "",
+        row.amountType === "percentage" ? (row.maximumAmount ?? "") : "",
       active: row.active !== false,
     });
     setFormErrors({});
@@ -929,18 +951,10 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
 
   return (
     <>
-      <section className="admin-card overflow-hidden">
-        {/* Existing Overrides Header */}
-        <div className="flex flex-col gap-3 border-b border-[var(--admin-line)] bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-1">
-            <h3 className="text-sm font-semibold text-[var(--admin-navy)]">
-              Existing Overrides
-            </h3>
-
-            <p className="mt-1 text-xs text-[var(--admin-muted)]">
-              Manage product-specific referral pool configurations.
-            </p>
-          </div>
+      <ContentPanel
+        title="Existing Overrides"
+        description="Manage product-specific referral pool configurations."
+        action={
           <button
             type="button"
             onClick={load}
@@ -955,9 +969,9 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
             />
             {loading ? "Refreshing..." : "Refresh"}
           </button>
-        </div>
-
-        {/* Existing Overrides Table */}
+        }
+        bodyClassName="p-0"
+      >
         <DataTable
           columns={[
             {
@@ -996,7 +1010,14 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
               key: "amountValue",
               label: "Pool Value",
               render: (value, row) => {
-                if (value == null || value === "" || !Number.isFinite(Number(value))) return "Not configured";
+                if (
+                  value == null ||
+                  value === "" ||
+                  !Number.isFinite(Number(value))
+                ) {
+                  return "Not configured";
+                }
+
                 if (row.amountType === "percentage") {
                   return `${value}%`;
                 }
@@ -1013,6 +1034,7 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
                 if (row.amountType !== "percentage") {
                   return "Not applicable";
                 }
+
                 if (Number(value || 0) === 0) {
                   return "No Limit";
                 }
@@ -1063,8 +1085,9 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
             ].filter((action) => can("referral", action.permission))
           }
           emptyText="No product referral amount found."
+          cardClassName="overflow-hidden bg-white"
         />
-      </section>
+      </ContentPanel>
 
       {/* Side Drawer Modal */}
 
@@ -1200,7 +1223,11 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
                 name="amountValue"
                 type="number"
                 min="0"
-                max={form.amountType === "percentage" ? "100" : poolPriceLimit ?? undefined}
+                max={
+                  form.amountType === "percentage"
+                    ? "100"
+                    : (poolPriceLimit ?? undefined)
+                }
                 step="0.01"
                 value={form.amountValue}
                 onChange={(event) => {
@@ -1303,7 +1330,10 @@ const ProductReferralAmounts = ({ onHeaderActionsChange }) => {
                       Price
                     </p>
                     <p className="mt-1 text-sm font-semibold text-[var(--admin-ink)]">
-                      ₹{Number(selectedPricing.sellingPrice).toLocaleString("en-IN")}
+                      ₹
+                      {Number(selectedPricing.sellingPrice).toLocaleString(
+                        "en-IN",
+                      )}
                       {selectedPricing.isSpecialPrice && (
                         <span className="block text-xs font-normal text-gray-500">
                           Special Price
@@ -2575,31 +2605,37 @@ const ReferralCommerce = () => {
     ),
     actions: (
       <div className="flex items-center gap-2">
-      <TransparentButton
-        type="button"
-        className="inline-flex items-center justify-center gap-1 whitespace-nowrap !min-h-0 !px-2 !py-1.5 text-[11px] font-semibold leading-4"
-        onClick={(event) => {
-          event.stopPropagation();
-          navigate(`/app/referral-commerce/influencers/view/${getId(item)}`, {
-            state: { influencer: item },
-          });
-        }}
-        aria-label={`View details for ${fullName(item)}`}
-        label={
-          <>
-            <Eye aria-hidden="true" size={13} />
-            <span>View</span>
-          </>
-        }
-      />
-      <PermissionGuard module="referral" action="delete">
-        <button type="button" disabled={deletingPartner}
-          className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-md border border-red-300 px-2 py-1.5 text-[11px] font-semibold leading-4 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-          aria-label={`Permanently delete ${fullName(item)}`}
-          onClick={(event) => { event.stopPropagation(); setDeletePartner(item); }}>
-          <Trash2 aria-hidden="true" size={13} /> Delete
-        </button>
-      </PermissionGuard>
+        <TransparentButton
+          type="button"
+          className="inline-flex items-center justify-center gap-1 whitespace-nowrap !min-h-0 !px-2 !py-1.5 text-[11px] font-semibold leading-4"
+          onClick={(event) => {
+            event.stopPropagation();
+            navigate(`/app/referral-commerce/influencers/view/${getId(item)}`, {
+              state: { influencer: item },
+            });
+          }}
+          aria-label={`View details for ${fullName(item)}`}
+          label={
+            <>
+              <Eye aria-hidden="true" size={13} />
+              <span>View</span>
+            </>
+          }
+        />
+        <PermissionGuard module="referral" action="delete">
+          <button
+            type="button"
+            disabled={deletingPartner}
+            className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-md border border-red-300 px-2 py-1.5 text-[11px] font-semibold leading-4 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label={`Permanently delete ${fullName(item)}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              setDeletePartner(item);
+            }}
+          >
+            <Trash2 aria-hidden="true" size={13} /> Delete
+          </button>
+        </PermissionGuard>
       </div>
     ),
   }));
@@ -4032,28 +4068,58 @@ const ReferralCommerce = () => {
       />
       <VerificationDecisionModal
         isOpen={Boolean(deletePartner)}
-        onClose={() => { if (!deletingPartner) setDeletePartner(null); }}
+        onClose={() => {
+          if (!deletingPartner) setDeletePartner(null);
+        }}
         title={`Permanently delete ${fullName(deletePartner || {})}?`}
         description="This removes the dedicated influencer account and its owned referral records permanently. Customer purchase orders are preserved. Linked partners, shared commission records, or unresolved withdrawals must be resolved before deletion."
-        showNoteField noteRequired noteLabel="Deletion reason" notePlaceholder="Explain why this referral partner is being permanently deleted"
-        defaultDecision="delete" submitText={deletingPartner ? "Deleting..." : "Permanently delete"}
+        showNoteField
+        noteRequired
+        noteLabel="Deletion reason"
+        notePlaceholder="Explain why this referral partner is being permanently deleted"
+        defaultDecision="delete"
+        submitText={deletingPartner ? "Deleting..." : "Permanently delete"}
         onSubmit={async (decision, reason) => {
-          if (!can("referral", "delete")) throw new Error("You do not have permission to delete referral partners.");
+          if (!can("referral", "delete"))
+            throw new Error(
+              "You do not have permission to delete referral partners.",
+            );
           if (deletingPartner) return;
-          if (reason.trim().length < 3 || reason.length > 1000) throw new Error("Enter a deletion reason between 3 and 1000 characters.");
+          if (reason.trim().length < 3 || reason.length > 1000)
+            throw new Error(
+              "Enter a deletion reason between 3 and 1000 characters.",
+            );
           setDeletingPartner(true);
           try {
-            await axiosPrivate.delete(ENDPOINTS.referral.deleteInfluencer(getId(deletePartner)), {
-              data: { confirmPermanentDelete: true, reason: reason.trim() },
-            });
+            await axiosPrivate.delete(
+              ENDPOINTS.referral.deleteInfluencer(getId(deletePartner)),
+              {
+                data: { confirmPermanentDelete: true, reason: reason.trim() },
+              },
+            );
           } catch (error) {
-            throw new Error(error?.response?.data?.error?.message || error?.response?.data?.message || error?.message || "Unable to delete referral partner.");
-          } finally { setDeletingPartner(false); }
+            throw new Error(
+              error?.response?.data?.error?.message ||
+                error?.response?.data?.message ||
+                error?.message ||
+                "Unable to delete referral partner.",
+            );
+          } finally {
+            setDeletingPartner(false);
+          }
           setDeletePartner(null);
           toast.success("Referral partner permanently deleted");
-          setPaginations((previous) => ({ ...previous, influencers: { ...previous.influencers, page: 1 } }));
-          try { await refreshActive({ page: 1 }); }
-          catch { toast.error("The account was deleted. Refresh the table to reload the latest list."); }
+          setPaginations((previous) => ({
+            ...previous,
+            influencers: { ...previous.influencers, page: 1 },
+          }));
+          try {
+            await refreshActive({ page: 1 });
+          } catch {
+            toast.error(
+              "The account was deleted. Refresh the table to reload the latest list.",
+            );
+          }
         }}
       />
 

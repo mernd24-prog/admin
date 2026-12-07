@@ -94,9 +94,9 @@ const unwrap = (response) => response?.data?.data ?? response?.data ?? {};
 const dateTime = (value) =>
   value
     ? new Date(value).toLocaleString("en-IN", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    })
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
     : "N/A";
 const money = (value, row) => financeMoney(value, row?.currency || "INR");
 const OrganizationLink = ({ row, seller }) =>
@@ -353,19 +353,19 @@ export default function CaFinanceAnalytics() {
       seller
         ? []
         : [
-          {
-            key: "seller_id",
-            label: "Seller",
-            render: (_, row) => <SellerIdentity row={row} />,
-          },
-          {
-            key: "organization_id",
-            label: "Organization",
-            render: (_, row) => (
-              <OrganizationLink row={row} seller={seller} />
-            ),
-          },
-        ],
+            {
+              key: "seller_id",
+              label: "Seller",
+              render: (_, row) => <SellerIdentity row={row} />,
+            },
+            {
+              key: "organization_id",
+              label: "Organization",
+              render: (_, row) => (
+                <OrganizationLink row={row} seller={seller} />
+              ),
+            },
+          ],
     [seller],
   );
   const columnMap = useMemo(
@@ -421,7 +421,9 @@ export default function CaFinanceAnalytics() {
         {
           key: "order_number",
           label: "Order No.",
-          render: (v, row) => <OrderLink orderId={row.order_id} orderNumber={v} />,
+          render: (v, row) => (
+            <OrderLink orderId={row.order_id} orderNumber={v} />
+          ),
         },
         ...identities,
         { key: "gross_amount", label: "Gross", render: money },
@@ -444,7 +446,9 @@ export default function CaFinanceAnalytics() {
         {
           key: "order_number",
           label: "Order No.",
-          render: (v, row) => <OrderLink orderId={row.order_id} orderNumber={v} />,
+          render: (v, row) => (
+            <OrderLink orderId={row.order_id} orderNumber={v} />
+          ),
         },
         ...identities,
         { key: "gross_amount", label: "Original gross", render: money },
@@ -469,7 +473,9 @@ export default function CaFinanceAnalytics() {
         {
           key: "order_number",
           label: "Order No.",
-          render: (v, row) => <OrderLink orderId={row.order_id} orderNumber={v} />,
+          render: (v, row) => (
+            <OrderLink orderId={row.order_id} orderNumber={v} />
+          ),
         },
         ...identities,
         { key: "gross_amount", label: "Seller gross", render: money },
@@ -519,7 +525,9 @@ export default function CaFinanceAnalytics() {
         {
           key: "order_number",
           label: "Order No.",
-          render: (v, row) => <OrderLink orderId={row.order_id} orderNumber={v} />,
+          render: (v, row) => (
+            <OrderLink orderId={row.order_id} orderNumber={v} />
+          ),
         },
         ...identities,
         { key: "place_of_supply", label: "Place of supply" },
@@ -538,7 +546,9 @@ export default function CaFinanceAnalytics() {
         {
           key: "order_number",
           label: "Order No.",
-          render: (v, row) => <OrderLink orderId={row.order_id} orderNumber={v} />,
+          render: (v, row) => (
+            <OrderLink orderId={row.order_id} orderNumber={v} />
+          ),
         },
         ...identities,
         { key: "gross_amount", label: "Taxable base", render: money },
@@ -587,35 +597,35 @@ export default function CaFinanceAnalytics() {
     ...dateRangeFields,
     ...(!seller
       ? [
-        {
-          key: "sellerId",
-          label: "Seller",
-          type: "select",
-          options: sellerOptions,
-          placeholder: "All sellers",
-        },
-        {
-          key: "organizationId",
-          label: "Organization",
-          type: "select",
-          options: organizationOptions,
-          placeholder: filters.sellerId
-            ? "All organizations"
-            : "Select seller first",
-          isDisabled: !filters.sellerId,
-        },
-      ]
+          {
+            key: "sellerId",
+            label: "Seller",
+            type: "select",
+            options: sellerOptions,
+            placeholder: "All sellers",
+          },
+          {
+            key: "organizationId",
+            label: "Organization",
+            type: "select",
+            options: organizationOptions,
+            placeholder: filters.sellerId
+              ? "All organizations"
+              : "Select seller first",
+            isDisabled: !filters.sellerId,
+          },
+        ]
       : []),
     ...(register === "collections"
       ? [
-        {
-          key: "provider",
-          label: "Provider",
-          type: "select",
-          options: PROVIDER_OPTIONS,
-          placeholder: "All providers",
-        },
-      ]
+          {
+            key: "provider",
+            label: "Provider",
+            type: "select",
+            options: PROVIDER_OPTIONS,
+            placeholder: "All providers",
+          },
+        ]
       : []),
     {
       key: "status",
@@ -717,7 +727,7 @@ export default function CaFinanceAnalytics() {
           onChange={setActiveAnalyticsTab}
         />
       </div>
-      <div className="mb-4">
+      <div className="mb-4 overflow-hidden rounded-lg border border-[var(--admin-line)]">
         <FilterBar
           filters={filterFields.filter(
             (field) =>
@@ -730,7 +740,7 @@ export default function CaFinanceAnalytics() {
           loading={refreshing}
           gridClassName="xl:grid-cols-[repeat(auto-fit,225px)]"
         />
-        <p className="mt-2 text-xs text-[var(--admin-muted)]">
+        <p className="mt-2 px-3 pb-3 text-xs text-[var(--admin-muted)]">
           Date filters use the order date for sales, payment creation date for
           collections, invoice issue date for GST, and payout creation date for
           payouts. Other registers use their record creation date; Razorpay
@@ -761,7 +771,7 @@ export default function CaFinanceAnalytics() {
                 description={
                   value == null
                     ? summary.unavailableReasons?.[key] ||
-                    "Awaiting verified source data"
+                      "Awaiting verified source data"
                     : undefined
                 }
                 icon={<Icon size={18} />}

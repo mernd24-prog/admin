@@ -27,6 +27,7 @@ import { toast } from "sonner";
 import DataTable from "../../components/Shared/DataTable";
 import CopyButton from "../../components/Atoms/CopyButton/CopyButton";
 import {
+  ContentPanel,
   OrderLink,
   PageHeader,
   StatusBadge,
@@ -1116,7 +1117,11 @@ const ReferralPartnerDetails = () => {
 
       <div className="mt-4">
         {activeTab === "overview" && (
-          <div className="admin-card p-5">
+          <ContentPanel
+            title="Product Overview"
+            description="View the product details and key information."
+            bodyClassName="p-5"
+          >
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {infoRows.map((row) => (
                 <div
@@ -1132,192 +1137,236 @@ const ReferralPartnerDetails = () => {
                 </div>
               ))}
             </div>
-          </div>
+          </ContentPanel>
         )}
 
         {activeTab === "codes" && can("referral-codes", "view") && (
-          <DataTable
-            columns={[
-              { key: "code", label: "Referral Code" },
-              { key: "status", label: "Status" },
-              { key: "usage", label: "Usage" },
-              { key: "created", label: "Created" },
-              ...(can("referral-codes", "update")
-                ? [{ key: "actions", label: "Actions" }]
-                : []),
-            ]}
-            data={codeRows}
-            loading={detailLoading || Boolean(referralState.codesData?.loading)}
-            rowKey="key"
-            emptyText="No referral codes found for this partner."
-            cardClassName="overflow-hidden"
-          />
+          <ContentPanel
+            title="Referral Codes"
+            description="View and manage referral codes assigned to this partner, including their status and usage."
+          >
+            <DataTable
+              columns={[
+                { key: "code", label: "Referral Code" },
+                { key: "status", label: "Status" },
+                { key: "usage", label: "Usage" },
+                { key: "created", label: "Created" },
+                ...(can("referral-codes", "update")
+                  ? [{ key: "actions", label: "Actions" }]
+                  : []),
+              ]}
+              data={codeRows}
+              loading={
+                detailLoading || Boolean(referralState.codesData?.loading)
+              }
+              rowKey="key"
+              emptyText="No referral codes found for this partner."
+              cardClassName="overflow-hidden"
+            />
+          </ContentPanel>
         )}
 
         {influencer?.influencerType === "parent" &&
           activeTab === "associated-brands" && (
-            <DataTable
-              columns={[
-                { key: "associate", label: "Brand Associate" },
-                { key: "code", label: "Referral Code" },
-                { key: "level", label: "Hierarchy" },
-                { key: "wallet", label: "Available Coins" },
-                { key: "status", label: "Status" },
-                { key: "created", label: "Associated On" },
-                { key: "actions", label: "Actions" },
-              ]}
-              data={brandAssociateRows}
-              loading={
-                detailLoading ||
-                Boolean(referralState.brandAssociatesData?.loading)
-              }
-              rowKey="key"
-              onRowClick={(row) =>
-                navigate(`/app/referral-commerce/influencers/view/${row.key}`, {
-                  state: {
-                    influencer: brandAssociates.find(
-                      (item) => String(getId(item)) === String(row.key),
-                    ),
-                    returnTo: {
-                      pathname: `/app/referral-commerce/influencers/view/${id}`,
-                      state: { influencer },
+            <ContentPanel
+              title="Associated Brands"
+              description="View and manage brands associated with this Growth Partner, including their referral codes, hierarchy, available coins, and status."
+            >
+              <DataTable
+                columns={[
+                  { key: "associate", label: "Brand Associate" },
+                  { key: "code", label: "Referral Code" },
+                  { key: "level", label: "Hierarchy" },
+                  { key: "wallet", label: "Available Coins" },
+                  { key: "status", label: "Status" },
+                  { key: "created", label: "Associated On" },
+                  { key: "actions", label: "Actions" },
+                ]}
+                data={brandAssociateRows}
+                loading={
+                  detailLoading ||
+                  Boolean(referralState.brandAssociatesData?.loading)
+                }
+                rowKey="key"
+                onRowClick={(row) =>
+                  navigate(
+                    `/app/referral-commerce/influencers/view/${row.key}`,
+                    {
+                      state: {
+                        influencer: brandAssociates.find(
+                          (item) => String(getId(item)) === String(row.key),
+                        ),
+                        returnTo: {
+                          pathname: `/app/referral-commerce/influencers/view/${id}`,
+                          state: { influencer },
+                        },
+                      },
                     },
-                  },
-                })
-              }
-              emptyText="No Brand Associates are linked to this Growth Partner."
-              cardClassName="overflow-hidden"
-            />
+                  )
+                }
+                emptyText="No Brand Associates are linked to this Growth Partner."
+                cardClassName="overflow-hidden"
+              />
+            </ContentPanel>
           )}
 
         {activeTab === "orders" && can("referral-orders", "view") && (
-          <DataTable
-            columns={[
-              { key: "order", label: "Order" },
-              { key: "code", label: "Code" },
-              { key: "amount", label: "Amount" },
-              { key: "status", label: "Status" },
-              { key: "created", label: "Created" },
-            ]}
-            data={orderRows}
-            loading={
-              detailLoading || Boolean(referralState.ordersData?.loading)
-            }
-            rowKey="key"
-            emptyText="No partner orders yet."
-            cardClassName="overflow-hidden"
-          />
+          <ContentPanel
+            title="Referral Orders"
+            description="View orders generated through this partner's referral codes, including order amounts and statuses."
+          >
+            <DataTable
+              columns={[
+                { key: "order", label: "Order" },
+                { key: "code", label: "Code" },
+                { key: "amount", label: "Amount" },
+                { key: "status", label: "Status" },
+                { key: "created", label: "Created" },
+              ]}
+              data={orderRows}
+              loading={
+                detailLoading || Boolean(referralState.ordersData?.loading)
+              }
+              rowKey="key"
+              emptyText="No partner orders yet."
+              cardClassName="overflow-hidden"
+            />
+          </ContentPanel>
         )}
 
         {activeTab === "commissions" && can("referral-ledger", "view") && (
-          <DataTable
-            columns={[
-              { key: "type", label: "Type" },
-              { key: "basis", label: "Basis" },
-              { key: "amount", label: "Coins" },
-              { key: "status", label: "Status" },
-            ]}
-            data={commissionRows}
-            loading={
-              detailLoading || Boolean(referralState.commissionsData?.loading)
-            }
-            rowKey="key"
-            totalCount={getBranchTotal(referralState.commissionsData)}
-            page={commissionsList.page}
-            pageSize={commissionsList.pageSize}
-            onPageChange={commissionsList.setPage}
-            onPageSizeChange={commissionsList.setPageSize}
-            emptyText="No commission entries found."
-          />
+          <ContentPanel
+            title="Commission History"
+            description="View commission transactions, including their type, calculation basis, earned coins, and status."
+          >
+            <DataTable
+              columns={[
+                { key: "type", label: "Type" },
+                { key: "basis", label: "Basis" },
+                { key: "amount", label: "Coins" },
+                { key: "status", label: "Status" },
+              ]}
+              data={commissionRows}
+              loading={
+                detailLoading || Boolean(referralState.commissionsData?.loading)
+              }
+              rowKey="key"
+              totalCount={getBranchTotal(referralState.commissionsData)}
+              page={commissionsList.page}
+              pageSize={commissionsList.pageSize}
+              onPageChange={commissionsList.setPage}
+              onPageSizeChange={commissionsList.setPageSize}
+              emptyText="No commission entries found."
+              cardClassName="overflow-hidden"
+            />
+          </ContentPanel>
         )}
 
         {activeTab === "payouts" && can("referral-payouts", "view") && (
-          <DataTable
-            columns={[
-              { key: "coins", label: "Coins" },
-              { key: "payable", label: "Payable" },
-              { key: "method", label: "Method" },
-              { key: "status", label: "Status" },
-              { key: "requested", label: "Requested" },
-            ]}
-            data={payoutRows}
-            loading={
-              detailLoading || Boolean(referralState.payoutsData?.loading)
-            }
-            rowKey="key"
-            emptyText="No payout requests for this partner."
-            cardClassName="overflow-hidden"
-          />
+          <ContentPanel
+            title="Payout History"
+            description="View payout requests, including coins, payable amounts, payment methods, statuses, and request dates."
+          >
+            <DataTable
+              columns={[
+                { key: "coins", label: "Coins" },
+                { key: "payable", label: "Payable" },
+                { key: "method", label: "Method" },
+                { key: "status", label: "Status" },
+                { key: "requested", label: "Requested" },
+              ]}
+              data={payoutRows}
+              loading={
+                detailLoading || Boolean(referralState.payoutsData?.loading)
+              }
+              rowKey="key"
+              emptyText="No payout requests for this partner."
+              cardClassName="overflow-hidden"
+            />
+          </ContentPanel>
         )}
 
         {activeTab === "progress" && can("referral-bonus-progress", "view") && (
-          <DataTable
-            columns={[
-              { key: "rule", label: "Rule" },
-              { key: "cycle", label: "Cycle" },
-              { key: "target", label: "Target" },
-              { key: "progress", label: "Progress" },
-              { key: "status", label: "Status" },
-            ]}
-            data={bonusProgress.map((row) => ({
-              key: `${getId(row.rule)}-${row.influencer?.id}-${row.cycleKey}`,
-              rule: row.rule?.ruleName || "-",
-              cycle: row.cycleKey || "-",
-              target: Number(row.targetValue || 0).toLocaleString("en-IN"),
-              progress: `${Number(row.progressPercent || 0).toFixed(2)}%`,
-              status: row.existingAchievement ? (
-                <StatusBadge
-                  status={row.existingAchievement.status}
-                  size="sm"
-                />
-              ) : (
-                <StatusBadge
-                  status={row.achieved ? "achieved" : "in_progress"}
-                  size="sm"
-                />
-              ),
-            }))}
-            loading={
-              detailLoading || Boolean(referralState.bonusProgressData?.loading)
-            }
-            rowKey="key"
-            emptyText="No bonus progress recorded."
-            cardClassName="overflow-hidden"
-          />
-        )}
-
-        {activeTab === "achievements" &&
-          can("referral-bonus-history", "view") && (
+          <ContentPanel
+            title="Bonus Progress"
+            description="Track the partner's bonus progress against assigned rules, including targets, completion percentages, and achievement status."
+          >
             <DataTable
               columns={[
                 { key: "rule", label: "Rule" },
                 { key: "cycle", label: "Cycle" },
-                { key: "bonus", label: "Bonus Coins" },
+                { key: "target", label: "Target" },
+                { key: "progress", label: "Progress" },
                 { key: "status", label: "Status" },
-                { key: "achievedAt", label: "Achieved At" },
               ]}
-              data={bonusAchievements.map((achievement) => ({
-                key: getId(achievement),
-                rule: achievement.ruleName || "-",
-                cycle: achievement.cycleKey || "-",
-                bonus: `${Number(achievement.bonusCoins || 0).toLocaleString("en-IN")} coins`,
-                status: <StatusBadge status={achievement.status} size="sm" />,
-                achievedAt: formatDate(
-                  achievement.achievedAt || achievement.createdAt,
+              data={bonusProgress.map((row) => ({
+                key: `${getId(row.rule)}-${row.influencer?.id}-${row.cycleKey}`,
+                rule: row.rule?.ruleName || "-",
+                cycle: row.cycleKey || "-",
+                target: Number(row.targetValue || 0).toLocaleString("en-IN"),
+                progress: `${Number(row.progressPercent || 0).toFixed(2)}%`,
+                status: row.existingAchievement ? (
+                  <StatusBadge
+                    status={row.existingAchievement.status}
+                    size="sm"
+                  />
+                ) : (
+                  <StatusBadge
+                    status={row.achieved ? "achieved" : "in_progress"}
+                    size="sm"
+                  />
                 ),
               }))}
               loading={
                 detailLoading ||
-                Boolean(referralState.bonusAchievementsData?.loading)
+                Boolean(referralState.bonusProgressData?.loading)
               }
               rowKey="key"
-              emptyText="No bonus achievements for this partner."
+              emptyText="No bonus progress recorded."
               cardClassName="overflow-hidden"
             />
-          )}
+          </ContentPanel>
+        )}
 
+        {activeTab === "achievements" &&
+          can("referral-bonus-history", "view") && (
+            <ContentPanel
+              title="Bonus Achievements"
+              description="View the partner's completed bonus achievements, including bonus rules, cycles, earned coins, and achievement dates."
+            >
+              <DataTable
+                columns={[
+                  { key: "rule", label: "Rule" },
+                  { key: "cycle", label: "Cycle" },
+                  { key: "bonus", label: "Bonus Coins" },
+                  { key: "status", label: "Status" },
+                  { key: "achievedAt", label: "Achieved At" },
+                ]}
+                data={bonusAchievements.map((achievement) => ({
+                  key: getId(achievement),
+                  rule: achievement.ruleName || "-",
+                  cycle: achievement.cycleKey || "-",
+                  bonus: `${Number(achievement.bonusCoins || 0).toLocaleString("en-IN")} coins`,
+                  status: <StatusBadge status={achievement.status} size="sm" />,
+                  achievedAt: formatDate(
+                    achievement.achievedAt || achievement.createdAt,
+                  ),
+                }))}
+                loading={
+                  detailLoading ||
+                  Boolean(referralState.bonusAchievementsData?.loading)
+                }
+                rowKey="key"
+                emptyText="No bonus achievements for this partner."
+                cardClassName="overflow-hidden"
+              />
+            </ContentPanel>
+          )}
         {activeTab === "verification" && (
-          <div className="admin-card p-5">
+          <ContentPanel
+            title="Verification Details"
+            description="Review the partner's submitted verification documents and bank account details."
+          >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {/* Document Cards */}
               {documentEntries(verificationData.documents).map(
@@ -1375,7 +1424,7 @@ const ReferralPartnerDetails = () => {
                 },
               )}
 
-              {/* Bank Details Card - Same UI as document cards */}
+              {/* Bank Details Card */}
               <div className="flex min-h-[155px] flex-col items-center justify-center rounded-lg border border-[#EADCC8] bg-white px-3 py-4 text-center transition-colors hover:border-[#D6A323] hover:bg-[#FFFCF7]">
                 <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-600">
                   <Landmark aria-hidden="true" size={20} />
@@ -1440,17 +1489,21 @@ const ReferralPartnerDetails = () => {
                 </div>
               )}
             </div>
-          </div>
+          </ContentPanel>
         )}
 
         {activeTab === "actions" && (
-          <div className="admin-card p-5">
+          <ContentPanel
+            title="Partner Actions"
+            description="Manage the partner's account status, verification approvals, permissions, and partnership settings."
+          >
             <div className="mb-4 flex items-center justify-between border-b border-gray-100 pb-3">
               <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
                 Partner Actions
               </span>
               <StatusBadge status={influencer?.status} size="sm" />
             </div>
+
             <div className="flex flex-wrap gap-2.5">
               {(influencer?.kycStatus === "submitted" ||
                 influencer?.kycStatus === "rejected") && (
@@ -1659,7 +1712,7 @@ const ReferralPartnerDetails = () => {
                 </PermissionGuard>
               )}
             </div>
-          </div>
+          </ContentPanel>
         )}
       </div>
 

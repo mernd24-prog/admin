@@ -238,6 +238,8 @@ const ADMIN_ONLY_RETURN_ACTIONS = new Set([
   "replacement_deliver",
   "replacement_complete",
 ]);
+const REFUND_REFERENCE_MIN_LENGTH = 3;
+const REFUND_REFERENCE_MAX_LENGTH = 100;
 const isAdminOnlyReturnAction = (type, request) =>
   ADMIN_ONLY_RETURN_ACTIONS.has(type) &&
   !(
@@ -708,6 +710,11 @@ const Returns = () => {
     [qcInitialItemActions, action.returnRequest?.reason],
   );
   const [confirmAction, setConfirmAction] = useState({ open: false });
+  const [collectionConfirmationTouched, setCollectionConfirmationTouched] =
+    useState(false);
+  const [refundValidationTouched, setRefundValidationTouched] = useState(false);
+  const [refundFieldErrors, setRefundFieldErrors] = useState({});
+  const [noteValidationTouched, setNoteValidationTouched] = useState(false);
   const visibleReturns = payload.list;
 
   const fetchReturns = useCallback(async () => {
@@ -791,6 +798,10 @@ const Returns = () => {
       }
       setExchangeFailureNoteTouched(false);
       setVisitConfirmationTouched(false);
+      setCollectionConfirmationTouched(false);
+      setRefundValidationTouched(false);
+      setRefundFieldErrors({});
+      setNoteValidationTouched(false);
       const trackingOptions =
         type === "tracking" ? reverseTrackingOptions(returnRequest) : [];
       if (type === "close") {
@@ -974,10 +985,11 @@ const Returns = () => {
 
   const validateAction = () => {
     if (!returnId(action.returnRequest)) return "Return ID is missing";
-    const noteLength = (formAction.note || "").trim().length;
+    const noteValue = formAction.note || "";
+    const noteLength = noteValue.trim().length;
     if (noteLength > 0 && noteLength < 3)
       return "Note must be at least 3 characters";
-    if (noteLength > 500) return "Note must be at most 500 characters";
+    if (noteValue.length > 500) return "Note must be at most 500 characters";
     if (collectionConfirmationOnly && !action.collectionConfirmed)
       return "Confirm physical collection of the inspected items";
     if (action.type === "visit" && !action.courierAtDoorstep)
@@ -1063,9 +1075,14 @@ const Returns = () => {
       return "Rejection reason is required";
     if (
       ["refund", "retry_refund"].includes(action.type) &&
-      action.referenceId.trim().length < 3
+      action.referenceId.trim().length < REFUND_REFERENCE_MIN_LENGTH
     )
-      return "Refund reference ID is required";
+      return "Refund reference ID must be at least 3 characters";
+    if (
+      ["refund", "retry_refund"].includes(action.type) &&
+      action.referenceId.length > REFUND_REFERENCE_MAX_LENGTH
+    )
+      return "Refund reference ID must be at most 100 characters";
     if (
       action.type === "schedule" &&
       formAction.mode === "reverse_pickup" &&
@@ -1131,6 +1148,32 @@ const Returns = () => {
   };
 
   const prepareAction = () => {
+    const noteValue = formAction.note || "";
+    if (
+      (noteValue.trim().length > 0 && noteValue.trim().length < 3) ||
+      noteValue.length > 500
+    ) {
+      setNoteValidationTouched(true);
+    }
+    if (["refund", "retry_refund"].includes(action.type)) {
+      setRefundValidationTouched(true);
+      const errors = {};
+      if (Number(action.refundAmount || 0) <= 0) {
+        errors.refundAmount = "Refund amount must be greater than zero";
+      }
+      const referenceId = action.referenceId || "";
+      if (!referenceId.trim()) {
+        errors.referenceId = "This field is required";
+      } else if (referenceId.trim().length < REFUND_REFERENCE_MIN_LENGTH) {
+        errors.referenceId = `Refund reference ID must be at least ${REFUND_REFERENCE_MIN_LENGTH} characters`;
+      } else if (referenceId.length > REFUND_REFERENCE_MAX_LENGTH) {
+        errors.referenceId = `Refund reference ID must be at most ${REFUND_REFERENCE_MAX_LENGTH} characters`;
+      }
+      setRefundFieldErrors(errors);
+    }
+    if (collectionConfirmationOnly) {
+      setCollectionConfirmationTouched(true);
+    }
     if (action.type === "exchange_failure") {
       setExchangeFailureNoteTouched(true);
     }
@@ -1159,6 +1202,7 @@ const Returns = () => {
         validationMessage === "This field is required"
       )
         return;
+      if (["refund", "retry_refund"].includes(action.type)) return;
       toast.error(validationMessage);
       return;
     }
@@ -1256,6 +1300,10 @@ const Returns = () => {
     setAction(EMPTY_ACTION);
     setExchangeFailureNoteTouched(false);
     setVisitConfirmationTouched(false);
+    setCollectionConfirmationTouched(false);
+    setRefundValidationTouched(false);
+    setRefundFieldErrors({});
+    setNoteValidationTouched(false);
   }, [
     closeReturnFormik.resetForm,
     rejectReturnFormik.resetForm,
@@ -2236,7 +2284,11 @@ const Returns = () => {
             });
           }
 
-          if (!isSeller && row.status === "refund_failed" && row.refund?.status !== "manual_review") {
+          if (
+            !isSeller &&
+            row.status === "refund_failed" &&
+            row.refund?.status !== "manual_review"
+          ) {
             actions.push({
               label: "Retry Refund",
               icon: (
@@ -2255,7 +2307,11 @@ const Returns = () => {
           if (
             !isSeller &&
             ["refund_pending", "refund_failed"].includes(row.status) &&
-            (row.refund?.providerRefundId || row.refund?.status === "manual_review" || row.refund?.attempts?.some((attempt) => attempt.metadata?.idempotentProviderSubmission))
+            (row.refund?.providerRefundId ||
+              row.refund?.status === "manual_review" ||
+              row.refund?.attempts?.some(
+                (attempt) => attempt.metadata?.idempotentProviderSubmission,
+              ))
           ) {
             actions.push({
               label: "Sync Refund Status",
@@ -3269,14 +3325,7 @@ const Returns = () => {
                     : "Save Inspection"
                 : "Continue"
         }
-        submitDisabled={
-          collectionConfirmationOnly &&
-          (!action.collectionConfirmed ||
-            (isDoorstepExchange(action.returnRequest) &&
-              (!action.replacementReady ||
-                !action.replacementInspected ||
-                !action.customerAccepted)))
-        }
+        submitDisabled={false}
         closeButtonText={exchangeContextId ? "Back to Exchange" : "Cancel"}
         loading={loading}
       >
@@ -3322,7 +3371,9 @@ const Returns = () => {
                     action.type === "approve" &&
                     approveReturnFormik.touched.refundAmount
                       ? approveReturnFormik.errors.refundAmount
-                      : ""
+                      : refundValidationTouched
+                        ? refundFieldErrors.refundAmount
+                        : ""
                   }
                   required
                 />
@@ -3332,13 +3383,33 @@ const Returns = () => {
                     label="Reference ID"
                     name="referenceId"
                     value={action.referenceId}
-                    onChange={(event) =>
-                      setAction((prev) => ({
-                        ...prev,
-                        referenceId: event.target.value,
-                      }))
-                    }
+                    onChange={(event) => {
+                      const referenceId = event.target.value.slice(
+                        0,
+                        REFUND_REFERENCE_MAX_LENGTH,
+                      );
+                      setAction((prev) => ({ ...prev, referenceId }));
+                      if (refundValidationTouched) {
+                        const trimmedLength = referenceId.trim().length;
+                        setRefundFieldErrors((previous) => ({
+                          ...previous,
+                          referenceId:
+                            trimmedLength === 0
+                              ? "This field is required"
+                              : trimmedLength < REFUND_REFERENCE_MIN_LENGTH
+                                ? `Refund reference ID must be at least ${REFUND_REFERENCE_MIN_LENGTH} characters`
+                                : "",
+                        }));
+                      }
+                    }}
                     placeholder="Enter refund reference ID"
+                    maxLength={REFUND_REFERENCE_MAX_LENGTH}
+                    error={
+                      refundValidationTouched
+                        ? refundFieldErrors.referenceId
+                        : ""
+                    }
+                    limitMessage={`Refund reference ID must be between ${REFUND_REFERENCE_MIN_LENGTH} and ${REFUND_REFERENCE_MAX_LENGTH} characters`}
                     required
                   />
                 )}
@@ -4106,9 +4177,18 @@ const Returns = () => {
                       <span className="text-sm leading-6 text-gray-800">
                         {isDoorstepExchange(action.returnRequest)
                           ? "I confirm the old item was collected and the replacement was handed to the customer during the same visit."
-                          : "I confirm the courier physically collected the accepted units. Rejected units remain with the customer."}
+                          : "I confirm the courier physically collected the accepted units. Rejected units remain with the customer."}{" "}
+                        <span className="text-red-500" aria-hidden="true">
+                          *
+                        </span>
                       </span>
                     </label>
+                    {collectionConfirmationTouched &&
+                      !action.collectionConfirmed && (
+                        <p role="alert" className="ml-7 text-sm text-red-600">
+                          This field is required
+                        </p>
+                      )}
                     {["replacement", "exchange"].includes(
                       action.returnRequest?.resolution,
                     ) && (
@@ -4929,6 +5009,16 @@ const Returns = () => {
                     ...prev,
                     note: event.target.value,
                   }));
+                  if (noteValidationTouched) {
+                    const noteValue = event.target.value || "";
+                    const trimmedLength = noteValue.trim().length;
+                    if (
+                      trimmedLength === 0 ||
+                      (trimmedLength >= 3 && noteValue.length <= 500)
+                    ) {
+                      setNoteValidationTouched(false);
+                    }
+                  }
                 }}
                 onBlur={
                   action.type === "exchange_failure"
@@ -4952,58 +5042,66 @@ const Returns = () => {
                                   : undefined
                 }
                 error={
-                  action.type === "exchange_failure" &&
-                  exchangeFailureNoteTouched &&
-                  !(formAction.note || "").trim()
-                    ? "Note is required."
-                    : action.type === "exchange_failure" &&
-                        exchangeFailureNoteTouched &&
+                  noteValidationTouched && (formAction.note || "").length > 500
+                    ? "Note must be at most 500 characters"
+                    : noteValidationTouched &&
+                        (formAction.note || "").trim().length > 0 &&
                         (formAction.note || "").trim().length < 3
-                      ? "Enter at least 3 characters."
+                      ? "Note must be at least 3 characters"
                       : action.type === "exchange_failure" &&
                           exchangeFailureNoteTouched &&
-                          (formAction.note || "").trim().length > 500
-                        ? "Note must be 500 characters or fewer."
-                        : action.type === "tracking" &&
-                            ["pickup_failed", "failed"].includes(
-                              action.shipmentStatus,
-                            ) &&
-                            reverseTrackingFormik.touched.note &&
-                            !(formAction.note || "").trim()
-                          ? "This field is required"
-                          : action.type === "tracking" &&
-                              ["pickup_failed", "failed"].includes(
-                                action.shipmentStatus,
-                              ) &&
-                              reverseTrackingFormik.touched.note &&
-                              (formAction.note || "").trim().length < 3
-                            ? "Reason must be at least 3 characters"
-                            : action.type === "approve" &&
-                                approveReturnFormik.touched.note
-                              ? approveReturnFormik.errors.note
-                              : action.type === "schedule" &&
-                                  scheduleReturnFormik.touched.note
-                                ? scheduleReturnFormik.errors.note
-                                : action.type === "close" &&
-                                    closeReturnFormik.touched.note
-                                  ? closeReturnFormik.errors.note
-                                  : action.type === "reject" &&
-                                      rejectReturnFormik.touched.note
-                                    ? rejectReturnFormik.errors.note
-                                    : action.type === "replacement_request" &&
-                                        replacementRequestFormik.touched.note
-                                      ? replacementRequestFormik.errors.note
-                                      : action.type === "tracking" &&
-                                          reverseTrackingFormik.touched.note
-                                        ? reverseTrackingFormik.errors.note
-                                        : [
-                                              "qc",
-                                              "qc_evidence",
-                                              "qc_decision",
-                                            ].includes(action.type) &&
-                                            qcFormik.touched.note
-                                          ? qcFormik.errors.note
-                                          : ""
+                          !(formAction.note || "").trim()
+                        ? "Note is required."
+                        : action.type === "exchange_failure" &&
+                            exchangeFailureNoteTouched &&
+                            (formAction.note || "").trim().length < 3
+                          ? "Enter at least 3 characters."
+                          : action.type === "exchange_failure" &&
+                              exchangeFailureNoteTouched &&
+                              (formAction.note || "").trim().length > 500
+                            ? "Note must be 500 characters or fewer."
+                            : action.type === "tracking" &&
+                                ["pickup_failed", "failed"].includes(
+                                  action.shipmentStatus,
+                                ) &&
+                                reverseTrackingFormik.touched.note &&
+                                !(formAction.note || "").trim()
+                              ? "This field is required"
+                              : action.type === "tracking" &&
+                                  ["pickup_failed", "failed"].includes(
+                                    action.shipmentStatus,
+                                  ) &&
+                                  reverseTrackingFormik.touched.note &&
+                                  (formAction.note || "").trim().length < 3
+                                ? "Reason must be at least 3 characters"
+                                : action.type === "approve" &&
+                                    approveReturnFormik.touched.note
+                                  ? approveReturnFormik.errors.note
+                                  : action.type === "schedule" &&
+                                      scheduleReturnFormik.touched.note
+                                    ? scheduleReturnFormik.errors.note
+                                    : action.type === "close" &&
+                                        closeReturnFormik.touched.note
+                                      ? closeReturnFormik.errors.note
+                                      : action.type === "reject" &&
+                                          rejectReturnFormik.touched.note
+                                        ? rejectReturnFormik.errors.note
+                                        : action.type ===
+                                              "replacement_request" &&
+                                            replacementRequestFormik.touched
+                                              .note
+                                          ? replacementRequestFormik.errors.note
+                                          : action.type === "tracking" &&
+                                              reverseTrackingFormik.touched.note
+                                            ? reverseTrackingFormik.errors.note
+                                            : [
+                                                  "qc",
+                                                  "qc_evidence",
+                                                  "qc_decision",
+                                                ].includes(action.type) &&
+                                                qcFormik.touched.note
+                                              ? qcFormik.errors.note
+                                              : ""
                 }
                 placeholder={
                   action.type === "tracking" &&
