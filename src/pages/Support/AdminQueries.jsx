@@ -1,4 +1,3 @@
-
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { MdDelete, MdVisibility } from "react-icons/md";
@@ -174,8 +173,7 @@ const AdminQueries = () => {
 
       setTotal(getPaginationTotal(payload, list.length));
     } catch (requestError) {
-      const message =
-        requestError?.message || "Failed to load support queries";
+      const message = requestError?.message || "Failed to load support queries";
 
       setError(message);
       toast.error(message);
@@ -377,9 +375,7 @@ const AdminQueries = () => {
 
       await fetchQueries();
     } catch (requestError) {
-      toast.error(
-        requestError?.message || "Failed to delete selected queries",
-      );
+      toast.error(requestError?.message || "Failed to delete selected queries");
     } finally {
       setDeleteLoading(false);
     }
@@ -391,9 +387,7 @@ const AdminQueries = () => {
         key: "queryId",
         label: "Query ID",
         render: (value) => (
-          <span className="font-semibold text-[var(--admin-ink)]">
-            {value}
-          </span>
+          <span className="font-semibold text-[var(--admin-ink)]">{value}</span>
         ),
       },
       {
@@ -478,7 +472,7 @@ const AdminQueries = () => {
             fromDate: "",
             toDate: "",
           });
-          setSelectedKeys([]);  
+          setSelectedKeys([]);
         }}
       />
 
@@ -539,9 +533,7 @@ const AdminQueries = () => {
             totalCount={queries.length}
             onClear={() => setSelectedKeys([])}
             onSelectAll={() =>
-              setSelectedKeys(
-                queries.map((row) => row.queryId).filter(Boolean),
-              )
+              setSelectedKeys(queries.map((row) => row.queryId).filter(Boolean))
             }
             module="queries"
             loading={loading || deleteLoading}
@@ -597,6 +589,8 @@ const AdminQueries = () => {
         submitButtonText="Update Status"
         closeButtonText="Close"
         loading={savingStatus}
+        isButtonView={selectedQuery?.status !== "closed"}
+        showCloseButton
       >
         {detailLoading ? (
           <QueryDetailsSkeleton />
@@ -661,7 +655,7 @@ const AdminQueries = () => {
               title="Ticket Conversation"
               subtitle="Review the conversation and previous responses."
             >
-              <div className="h-[400px] space-y-2.5 overflow-y-auto pr-2">
+              <div className="h-auto space-y-2.5 overflow-y-auto pr-2">
                 {getConversationItems(selectedQuery).map((item) => {
                   const isAdminMessage = item.type === "admin";
 
@@ -743,67 +737,49 @@ const AdminQueries = () => {
             </FormSection>
 
             {/* Update Query */}
-            <FormSection
-              title="Update Query"
-              subtitle="Update the ticket status and add a new admin note."
-            >
-              <div className="space-y-4">
-                {/* Status */}
-                <div
-                  className={`grid grid-cols-1 gap-4 ${
-                    statusForm.status !== "resolved" ? "sm:grid-cols-2" : ""
-                  }`}
-                >
-                  <FilterSelect
-                    label="Status"
-                    options={SUPPORT_STATUSES}
-                    value={
-                      SUPPORT_STATUSES.find(
-                        (item) => item.value === statusForm.status,
-                      ) || null
-                    }
-                    onChange={(selectedOption) =>
+            {selectedQuery.status !== "closed" && (
+              <FormSection
+                title="Update Query"
+                subtitle="Update the ticket status and add a new admin note."
+              >
+                <div className="space-y-4">
+                  {/* Status */}
+                  <div className={`grid grid-cols-1 gap-4`}>
+                    <FilterSelect
+                      label="Status"
+                      options={SUPPORT_STATUSES}
+                      value={
+                        SUPPORT_STATUSES.find(
+                          (item) => item.value === statusForm.status,
+                        ) || null
+                      }
+                      onChange={(selectedOption) =>
+                        setStatusForm((prev) => ({
+                          ...prev,
+                          status: selectedOption?.value || "",
+                        }))
+                      }
+                      isSearchable={false}
+                      isClearable={false}
+                    />
+                  </div>
+
+                  {/* Admin Note */}
+                  <FormInput
+                    label="New Admin Note"
+                    value={statusForm.adminNotes}
+                    onChange={(event) =>
                       setStatusForm((prev) => ({
                         ...prev,
-                        status: selectedOption?.value || "",
+                        adminNotes: event.target.value,
                       }))
                     }
-                    isSearchable={false}
-                    isClearable={false}
+                    placeholder="Add a note for this status update..."
+                    type="textarea"
                   />
-
-                  {/* {statusForm.status !== "resolved" ? (
-                    <div className="flex items-end">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          markResolved(selectedQuery, statusForm.adminNotes)
-                        }
-                        disabled={savingStatus}
-                        className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg bg-green-50 px-4 text-sm font-semibold text-green-700 transition hover:bg-green-100 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        <MdCheckCircle size={18} />
-                        Mark as Resolved
-                      </button>
-                    </div>
-                  ) : null} */}
                 </div>
-
-                {/* Admin Note */}
-                <FormInput
-                  label="New Admin Note"
-                  value={statusForm.adminNotes}
-                  onChange={(event) =>
-                    setStatusForm((prev) => ({
-                      ...prev,
-                      adminNotes: event.target.value,
-                    }))
-                  }
-                  placeholder="Add a note for this status update..."
-                  type="textarea"
-                />
-              </div>
-            </FormSection>
+              </FormSection>
+            )}
           </div>
         ) : null}
       </DefaultModal>

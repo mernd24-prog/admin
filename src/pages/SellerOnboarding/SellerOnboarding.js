@@ -1,4 +1,7 @@
-import { routeOnboardingError, onboardingErrorField } from "./utils/onboardingErrorRouting";
+import {
+  routeOnboardingError,
+  onboardingErrorField,
+} from "./utils/onboardingErrorRouting";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -50,7 +53,11 @@ const maskIdentityForReview = (value = "") => {
 const BANK_HOLDER_NAME_REGEX = /^[A-Za-z0-9][A-Za-z0-9 .,&'()/-]{1,179}$/;
 const BANK_ACCOUNT_REGEX = /^[0-9]{9,18}$/;
 const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
-const canCheckBankDestination = ({ accountHolderName, accountNumber, ifscCode }) =>
+const canCheckBankDestination = ({
+  accountHolderName,
+  accountNumber,
+  ifscCode,
+}) =>
   Boolean(accountHolderName?.trim()) &&
   BANK_ACCOUNT_REGEX.test(accountNumber?.trim() || "") &&
   !/^0+$/.test(accountNumber?.trim() || "") &&
@@ -128,7 +135,8 @@ const REVIEW_INPUT_CLASS =
   "admin-input h-[35px] text-[13px] placeholder:text-[13px] truncate";
 const REVIEW_SECONDARY_BUTTON_CLASS =
   "admin-btn-secondary min-w-0 flex-[0.7] text-[14px] sm:w-[260px] sm:flex-none";
-const REVIEW_PRIMARY_BUTTON_CLASS = "admin-btn-primary min-w-0 flex-[1.3] text-[14px]";
+const REVIEW_PRIMARY_BUTTON_CLASS =
+  "admin-btn-primary min-w-0 flex-[1.3] text-[14px]";
 
 const ONBOARDING_STEP_META = {
   0: {
@@ -181,7 +189,9 @@ const CharacterLimitHint = ({ value, maxLength }) => {
           ? `Maximum limit of ${maxLength} characters reached.`
           : `Maximum ${maxLength} characters.`}
       </span>
-      <span>{length} / {maxLength}</span>
+      <span>
+        {length} / {maxLength}
+      </span>
     </div>
   );
 };
@@ -348,7 +358,13 @@ const ReviewInput = ({ label, value, className = "", masked = false }) => (
   </div>
 );
 
-const ReviewFileInput = ({ label, value, previewUrl = "", onPreview, className = "" }) => (
+const ReviewFileInput = ({
+  label,
+  value,
+  previewUrl = "",
+  onPreview,
+  className = "",
+}) => (
   <div className={className}>
     <label className="mb-[6px] block text-[12px] font-medium leading-[16px] text-[#484555]">
       {label}
@@ -358,7 +374,9 @@ const ReviewFileInput = ({ label, value, previewUrl = "", onPreview, className =
       title={value || "-"}
     >
       <FileText size={16} className="shrink-0 text-[#484555]" />
-      <span className="w-0 flex-1 truncate !text-[#667085]">{value || "-"}</span>
+      <span className="w-0 flex-1 truncate !text-[#667085]">
+        {value || "-"}
+      </span>
       {previewUrl && onPreview && isPreviewableImageUrl(previewUrl) && (
         <button
           type="button"
@@ -384,7 +402,11 @@ const ReviewImagePreviewModal = ({ document: documentData, onClose }) => {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [documentData, onClose]);
 
-  if (!documentData || typeof window === "undefined" || !window.document?.body) {
+  if (
+    !documentData ||
+    typeof window === "undefined" ||
+    !window.document?.body
+  ) {
     return null;
   }
   return createPortal(
@@ -410,10 +432,12 @@ const ReviewImagePreviewModal = ({ document: documentData, onClose }) => {
             <X size={20} />
           </button>
         </div>
-        <div className="flex max-h-[calc(100dvh-7rem)] items-center justify-center overflow-auto bg-slate-100 p-4"
+        <div
+          className="flex max-h-[calc(100dvh-7rem)] items-center justify-center overflow-auto bg-slate-100 p-4"
           tabIndex={0}
           role="region"
-          aria-label="Scrollable document preview">
+          aria-label="Scrollable document preview"
+        >
           <img
             src={documentData.url}
             alt={documentData.label}
@@ -1319,17 +1343,30 @@ const SellerOnboarding = () => {
     bankName: "",
     branchName: "",
   });
-  const [accountNumberConfirmation, setAccountNumberConfirmation] = useState("");
-  const [bankVerification, setBankVerification] = useState({ status: "not_submitted" });
+  const [accountNumberConfirmation, setAccountNumberConfirmation] =
+    useState("");
+  const [bankVerification, setBankVerification] = useState({
+    status: "not_submitted",
+  });
   const [bankChecking, setBankChecking] = useState(false);
-  const bankSignature = JSON.stringify([bankForm.accountHolderName.trim().toLowerCase(), bankForm.accountNumber.trim(), bankForm.ifscCode.trim().toUpperCase()]);
+  const bankSignature = JSON.stringify([
+    bankForm.accountHolderName.trim().toLowerCase(),
+    bankForm.accountNumber.trim(),
+    bankForm.ifscCode.trim().toUpperCase(),
+  ]);
   const bankSignatureRef = useRef(bankSignature);
   bankSignatureRef.current = bankSignature;
   const bankFormRef = useRef(bankForm);
   bankFormRef.current = bankForm;
   const [targetOrganization, setTargetOrganization] = useState(null);
-  const bankOrganizationId = getOrganizationId(targetOrganization) || organizationIdParam || flowState?.organization?.id || "";
-  const bankVerified = bankVerification.status === "verified" && bankVerification.signature === bankSignature;
+  const bankOrganizationId =
+    getOrganizationId(targetOrganization) ||
+    organizationIdParam ||
+    flowState?.organization?.id ||
+    "";
+  const bankVerified =
+    bankVerification.status === "verified" &&
+    bankVerification.signature === bankSignature;
 
   useEffect(() => {
     if (step !== 3) return;
@@ -1337,12 +1374,29 @@ const SellerOnboarding = () => {
     if (!canCheckBankDestination(details)) return;
     let cancelled = false;
     const signature = bankSignatureRef.current;
-    const timer = setTimeout(() => dispatch(fetchSellerBankVerification({ ...(bankOrganizationId ? { organizationId: bankOrganizationId } : {}), bankDetails: details })).unwrap()
-      .then((response) => {
-        const data = response?.data?.data || response?.data || response;
-        if (!cancelled && signature === bankSignatureRef.current) setBankVerification({ ...data, signature });
-      }).catch(() => {}), 0);
-    return () => { cancelled = true; clearTimeout(timer); };
+    const timer = setTimeout(
+      () =>
+        dispatch(
+          fetchSellerBankVerification({
+            ...(bankOrganizationId
+              ? { organizationId: bankOrganizationId }
+              : {}),
+            bankDetails: details,
+          }),
+        )
+          .unwrap()
+          .then((response) => {
+            const data = response?.data?.data || response?.data || response;
+            if (!cancelled && signature === bankSignatureRef.current)
+              setBankVerification({ ...data, signature });
+          })
+          .catch(() => {}),
+      0,
+    );
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [dispatch, step, bankOrganizationId]);
   const businessTypes = useDropdownOptions("business-types");
   const countries = useDropdownOptions("countries", { limit: 250 });
@@ -2178,7 +2232,8 @@ const SellerOnboarding = () => {
       flowState?.sellerProfile?.bankVerificationStatus === "rejected";
     const bankLinked =
       !bankRejected &&
-      (flowState?.bankVerificationStatus === "verified" || flowState?.sellerProfile?.bankVerificationStatus === "verified");
+      (flowState?.bankVerificationStatus === "verified" ||
+        flowState?.sellerProfile?.bankVerificationStatus === "verified");
     const kycSubmitted =
       !requiresKycRefresh &&
       (!!flowState?.checklist?.kycSubmitted ||
@@ -2263,10 +2318,15 @@ const SellerOnboarding = () => {
 
   const handleOnboardingError = (error, fallbackMessage, currentStep) => {
     const parsed = parseApiError(error, fallbackMessage);
-    const { groups, step: errorStep } = routeOnboardingError(parsed, currentStep, getBackendDetailField);
+    const { groups, step: errorStep } = routeOnboardingError(
+      parsed,
+      currentStep,
+      getBackendDetailField,
+    );
     if (groups[1].length) setBackendFieldErrors(groups[1], setKycErrors);
     const profileDetails = [...groups[2], ...groups[3]];
-    if (profileDetails.length) setBackendFieldErrors(profileDetails, setProfileErrors);
+    if (profileDetails.length)
+      setBackendFieldErrors(profileDetails, setProfileErrors);
     setStep(errorStep);
     toast.error(parsed.message);
   };
@@ -3031,7 +3091,8 @@ const SellerOnboarding = () => {
       return nextForm;
     });
     setProfileErrors((prev) => ({ ...prev, [name]: null }));
-    if (name === "gstNumber") setKycErrors((prev) => ({ ...prev, gstNumber: null }));
+    if (name === "gstNumber")
+      setKycErrors((prev) => ({ ...prev, gstNumber: null }));
   };
   const onAddressSelectChange =
     (field, resetFields = []) =>
@@ -3521,7 +3582,8 @@ const SellerOnboarding = () => {
     if (!supportPhone)
       errors.supportPhone = "Business phone number is required";
     else if (!/^[6-9][0-9]{9}$/.test(supportPhone))
-      errors.supportPhone = "Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9";
+      errors.supportPhone =
+        "Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9";
     if (
       !isBlankUdyogAadhaarNumber(profileForm.udyogAadhaarNumber) &&
       !UDYOG_AADHAAR_REGEX.test(profileForm.udyogAadhaarNumber.trim())
@@ -3536,16 +3598,20 @@ const SellerOnboarding = () => {
     )
       errors.businessWebsite = "Website must start with http:// or https://";
     const pickupLine1 = profileForm.pickupLine1.trim();
-    if (!pickupLine1)
-      errors.pickupLine1 = "Pickup address line 1 is required";
-    else if (pickupLine1.length < 5 || pickupLine1.length > ADDRESS_LINE_MAX_LENGTH)
+    if (!pickupLine1) errors.pickupLine1 = "Pickup address line 1 is required";
+    else if (
+      pickupLine1.length < 5 ||
+      pickupLine1.length > ADDRESS_LINE_MAX_LENGTH
+    )
       errors.pickupLine1 = "Pickup address line 1 must be 5–120 characters";
     else if (!ADDRESS_LINE_REGEX.test(pickupLine1))
-      errors.pickupLine1 = "Use letters, numbers, spaces, and common address punctuation";
+      errors.pickupLine1 =
+        "Use letters, numbers, spaces, and common address punctuation";
 
     const pickupLine2 = profileForm.pickupLine2.trim();
     if (pickupLine2.length > ADDRESS_LINE_MAX_LENGTH)
-      errors.pickupLine2 = "Pickup address line 2 must be 120 characters or fewer";
+      errors.pickupLine2 =
+        "Pickup address line 2 must be 120 characters or fewer";
     else if (pickupLine2 && !ADDRESS_LINE_2_REGEX.test(pickupLine2))
       errors.pickupLine2 = "Enter a valid address with at least one letter";
 
@@ -3567,16 +3633,26 @@ const SellerOnboarding = () => {
     const businessAddressLine1 = profileForm.businessAddressLine1.trim();
     if (!businessAddressLine1)
       errors.businessAddressLine1 = "Business address line 1 is required";
-    else if (businessAddressLine1.length < 5 || businessAddressLine1.length > ADDRESS_LINE_MAX_LENGTH)
-      errors.businessAddressLine1 = "Business address line 1 must be 5–120 characters";
+    else if (
+      businessAddressLine1.length < 5 ||
+      businessAddressLine1.length > ADDRESS_LINE_MAX_LENGTH
+    )
+      errors.businessAddressLine1 =
+        "Business address line 1 must be 5–120 characters";
     else if (!ADDRESS_LINE_REGEX.test(businessAddressLine1))
-      errors.businessAddressLine1 = "Use letters, numbers, spaces, and common address punctuation";
+      errors.businessAddressLine1 =
+        "Use letters, numbers, spaces, and common address punctuation";
 
     const businessAddressLine2 = profileForm.businessAddressLine2.trim();
     if (businessAddressLine2.length > ADDRESS_LINE_MAX_LENGTH)
-      errors.businessAddressLine2 = "Business address line 2 must be 120 characters or fewer";
-    else if (businessAddressLine2 && !ADDRESS_LINE_2_REGEX.test(businessAddressLine2))
-      errors.businessAddressLine2 = "Enter a valid address with at least one letter";
+      errors.businessAddressLine2 =
+        "Business address line 2 must be 120 characters or fewer";
+    else if (
+      businessAddressLine2 &&
+      !ADDRESS_LINE_2_REGEX.test(businessAddressLine2)
+    )
+      errors.businessAddressLine2 =
+        "Enter a valid address with at least one letter";
 
     if (!profileForm.businessAddressCountry.trim())
       errors.businessAddressCountry = "Business country is required";
@@ -3677,7 +3753,8 @@ const SellerOnboarding = () => {
     if (!bankForm.accountHolderName.trim())
       errors.accountHolderName = "Account holder name is required";
     else if (bankForm.accountHolderName.trim().length > 180)
-      errors.accountHolderName = "Account holder name cannot be more than 180 characters";
+      errors.accountHolderName =
+        "Account holder name cannot be more than 180 characters";
     else if (!BANK_HOLDER_NAME_REGEX.test(bankForm.accountHolderName.trim()))
       errors.accountHolderName =
         "Enter the account holder name as registered with the bank";
@@ -3725,24 +3802,44 @@ const SellerOnboarding = () => {
   };
 
   const checkBankVerification = async () => {
-    if (bankChecking || isOnboardingLoading || !canCheckBankDestination(bankForm)) return;
+    if (
+      bankChecking ||
+      isOnboardingLoading ||
+      !canCheckBankDestination(bankForm)
+    )
+      return;
     const signature = bankSignatureRef.current;
     setBankChecking(true);
     try {
-      const response = await dispatch(fetchSellerBankVerification({ ...(bankOrganizationId ? { organizationId: bankOrganizationId } : {}), bankDetails: bankForm })).unwrap();
+      const response = await dispatch(
+        fetchSellerBankVerification({
+          ...(bankOrganizationId ? { organizationId: bankOrganizationId } : {}),
+          bankDetails: bankForm,
+        }),
+      ).unwrap();
       const data = response?.data?.data || response?.data || response;
-      if (signature === bankSignatureRef.current) setBankVerification({ ...data, signature });
+      if (signature === bankSignatureRef.current)
+        setBankVerification({ ...data, signature });
       if (data.status === "verified") toast.success(data.message);
-    } catch (error) { toast.error(error.message || "Unable to check bank verification"); }
-    finally { setBankChecking(false); }
+    } catch (error) {
+      toast.error(error.message || "Unable to check bank verification");
+    } finally {
+      setBankChecking(false);
+    }
   };
 
   const submitBankStep = async (event) => {
     event.preventDefault();
     if (isOnboardingLoading || bankChecking) return;
     if (!validateBankDetails()) return;
-    if (!bankVerified && accountNumberConfirmation !== bankForm.accountNumber.trim()) {
-      setProfileErrors((prev) => ({ ...prev, accountNumberConfirmation: "Account numbers must match" }));
+    if (
+      !bankVerified &&
+      accountNumberConfirmation !== bankForm.accountNumber.trim()
+    ) {
+      setProfileErrors((prev) => ({
+        ...prev,
+        accountNumberConfirmation: "Account numbers must match",
+      }));
       return;
     }
     try {
@@ -3766,9 +3863,21 @@ const SellerOnboarding = () => {
       await dispatch(updateSellerOnboardingProfile(payload)).unwrap();
       if (organizationIdParam) await saveOrganizationFromOnboarding();
       const signature = bankSignatureRef.current;
-      const response = await dispatch(bankVerified
-        ? fetchSellerBankVerification({ ...(bankOrganizationId ? { organizationId: bankOrganizationId } : {}), bankDetails: bankForm })
-        : verifySellerBank({ ...(bankOrganizationId ? { organizationId: bankOrganizationId } : {}), accountNumberConfirmation })).unwrap();
+      const response = await dispatch(
+        bankVerified
+          ? fetchSellerBankVerification({
+              ...(bankOrganizationId
+                ? { organizationId: bankOrganizationId }
+                : {}),
+              bankDetails: bankForm,
+            })
+          : verifySellerBank({
+              ...(bankOrganizationId
+                ? { organizationId: bankOrganizationId }
+                : {}),
+              accountNumberConfirmation,
+            }),
+      ).unwrap();
       const verification = response?.data?.data || response?.data || response;
       if (signature !== bankSignatureRef.current) return;
       setBankVerification({ ...verification, signature });
@@ -3798,8 +3907,18 @@ const SellerOnboarding = () => {
       setStep(3);
       return;
     }
-    const bankStatusResponse = await dispatch(fetchSellerBankVerification({ ...(bankOrganizationId ? { organizationId: bankOrganizationId } : {}), bankDetails: bankForm })).unwrap().catch(() => null);
-    const bankStatus = bankStatusResponse?.data?.data || bankStatusResponse?.data || bankStatusResponse;
+    const bankStatusResponse = await dispatch(
+      fetchSellerBankVerification({
+        ...(bankOrganizationId ? { organizationId: bankOrganizationId } : {}),
+        bankDetails: bankForm,
+      }),
+    )
+      .unwrap()
+      .catch(() => null);
+    const bankStatus =
+      bankStatusResponse?.data?.data ||
+      bankStatusResponse?.data ||
+      bankStatusResponse;
     if (bankStatus?.status !== "verified") {
       toast.error("Verify your bank account before submitting onboarding");
       setStep(3);
@@ -3864,7 +3983,8 @@ const SellerOnboarding = () => {
         open={showBankProofGuidance}
         onClose={() => setShowBankProofGuidance(false)}
       />
-      {AADHAAR_OTP_UI_ENABLED && aadhaarOtpModalOpen &&
+      {AADHAAR_OTP_UI_ENABLED &&
+        aadhaarOtpModalOpen &&
         createPortal(
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4">
             <div className="w-full max-w-md rounded-[2px] bg-white p-5 shadow-xl">
@@ -3959,8 +4079,14 @@ const SellerOnboarding = () => {
                 <div className="grid w-full grid-cols-1 gap-x-5 gap-y-6   md:grid-cols-2">
                   {/* Full Name */}
                   <div>
-                    <label htmlFor="legalName" className="text-[#484555] font-medium font-inter text-base">
-                      Full Name <span className="text-red-500" aria-hidden="true">*</span>
+                    <label
+                      htmlFor="legalName"
+                      className="text-[#484555] font-medium font-inter text-base"
+                    >
+                      Full Name{" "}
+                      <span className="text-red-500" aria-hidden="true">
+                        *
+                      </span>
                     </label>
                     <input
                       id="legalName"
@@ -3979,7 +4105,8 @@ const SellerOnboarding = () => {
                       id="legalName-count"
                       className="mt-1 text-right text-xs text-[#6b7280]"
                     >
-                      {kycForm.legalName.length} / {FULL_NAME_MAX_LENGTH} characters
+                      {kycForm.legalName.length} / {FULL_NAME_MAX_LENGTH}{" "}
+                      characters
                     </p>
                     {kycErrors.legalName && (
                       <p id="legalName-error" className={ERROR_CLASS}>
@@ -3991,8 +4118,14 @@ const SellerOnboarding = () => {
                   {/* Date of Birth */}
                   <div>
                     <div className="relative">
-                      <label htmlFor="dateOfBirth" className="text-[#484555] font-medium font-inter text-base">
-                        Date of Birth <span className="text-red-500" aria-hidden="true">*</span>
+                      <label
+                        htmlFor="dateOfBirth"
+                        className="text-[#484555] font-medium font-inter text-base"
+                      >
+                        Date of Birth{" "}
+                        <span className="text-red-500" aria-hidden="true">
+                          *
+                        </span>
                       </label>
                       <div
                         className={`${DATE_FIELD_CLASS} flex items-center justify-between gap-3 ${
@@ -4031,7 +4164,7 @@ const SellerOnboarding = () => {
                       <input
                         ref={dateOfBirthRef}
                         id="dateOfBirth"
-                      aria-required="true"
+                        aria-required="true"
                         name="dateOfBirth"
                         type="date"
                         className="pointer-events-none absolute inset-0 h-[40px] w-full opacity-0"
@@ -4047,8 +4180,14 @@ const SellerOnboarding = () => {
                   </div>
 
                   <div>
-                    <label htmlFor="mobileNumber" className="text-[#484555] font-medium font-inter text-base">
-                      Mobile Number <span className="text-red-500" aria-hidden="true">*</span>
+                    <label
+                      htmlFor="mobileNumber"
+                      className="text-[#484555] font-medium font-inter text-base"
+                    >
+                      Mobile Number{" "}
+                      <span className="text-red-500" aria-hidden="true">
+                        *
+                      </span>
                     </label>
                     <input
                       id="mobileNumber"
@@ -4067,8 +4206,14 @@ const SellerOnboarding = () => {
                   </div>
 
                   <div>
-                    <label htmlFor="emailAddress" className="text-[#484555] font-medium font-inter text-base">
-                      Email Address <span className="text-red-500" aria-hidden="true">*</span>
+                    <label
+                      htmlFor="emailAddress"
+                      className="text-[#484555] font-medium font-inter text-base"
+                    >
+                      Email Address{" "}
+                      <span className="text-red-500" aria-hidden="true">
+                        *
+                      </span>
                     </label>
                     <input
                       id="emailAddress"
@@ -4134,7 +4279,10 @@ const SellerOnboarding = () => {
                             : "Verify PAN"}
                       </button>
                     </div>
-                    <CharacterLimitHint value={kycForm.panNumber} maxLength={10} />
+                    {/* <CharacterLimitHint
+                      value={kycForm.panNumber}
+                      maxLength={10}
+                    /> */}
                     {kycErrors.panNumber && (
                       <p className={ERROR_CLASS}>{kycErrors.panNumber}</p>
                     )}
@@ -4173,26 +4321,31 @@ const SellerOnboarding = () => {
                         required
                         data-has-value={Boolean(kycForm.aadhaarNumber)}
                       />
-                      {AADHAAR_OTP_UI_ENABLED && <button
-                        type="button"
-                        onClick={handleSendAadhaarOtp}
-                        disabled={
-                          aadhaarOtpSending ||
-                          isAadhaarVerified ||
-                          !AADHAAR_REGEX.test(aadhaarNumber)
-                        }
-                        className="admin-btn-secondary h-[26px] justify-center whitespace-nowrap px-2 text-[13px] sm:w-[150px]"
-                      >
-                        {aadhaarOtpSending
-                          ? "Sending..."
-                          : isAadhaarVerified
-                            ? "Verified"
-                            : aadhaarVerification.referenceId
-                              ? "Resend OTP"
-                              : "Verify OTP"}
-                      </button>}
+                      {AADHAAR_OTP_UI_ENABLED && (
+                        <button
+                          type="button"
+                          onClick={handleSendAadhaarOtp}
+                          disabled={
+                            aadhaarOtpSending ||
+                            isAadhaarVerified ||
+                            !AADHAAR_REGEX.test(aadhaarNumber)
+                          }
+                          className="admin-btn-secondary h-[26px] justify-center whitespace-nowrap px-2 text-[13px] sm:w-[150px]"
+                        >
+                          {aadhaarOtpSending
+                            ? "Sending..."
+                            : isAadhaarVerified
+                              ? "Verified"
+                              : aadhaarVerification.referenceId
+                                ? "Resend OTP"
+                                : "Verify OTP"}
+                        </button>
+                      )}
                     </div>
-                    <CharacterLimitHint value={kycForm.aadhaarNumber} maxLength={12} />
+                    {/* <CharacterLimitHint
+                      value={kycForm.aadhaarNumber}
+                      maxLength={12}
+                    /> */}
                     {kycErrors.aadhaarNumber && (
                       <p className={ERROR_CLASS}>{kycErrors.aadhaarNumber}</p>
                     )}
@@ -4202,7 +4355,8 @@ const SellerOnboarding = () => {
                           Verify Aadhaar with OTP before final KYC submission.
                         </p>
                       )} */}
-                    {AADHAAR_OTP_UI_ENABLED && aadhaarVerification.testMode &&
+                    {AADHAAR_OTP_UI_ENABLED &&
+                    aadhaarVerification.testMode &&
                     aadhaarVerification.referenceId &&
                     !isAadhaarVerified ? (
                       <p className="mt-1 inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-700">
@@ -4316,7 +4470,10 @@ const SellerOnboarding = () => {
                       maxLength={BUSINESS_NAME_MAX_LENGTH}
                       required
                     />
-                    <CharacterLimitHint value={profileForm.businessName} maxLength={BUSINESS_NAME_MAX_LENGTH} />
+                    {/* <CharacterLimitHint
+                      value={profileForm.businessName}
+                      maxLength={BUSINESS_NAME_MAX_LENGTH}
+                    /> */}
                     {profileErrors.businessName && (
                       <p className={BUSINESS_FIELD_ERROR_CLASS}>
                         {profileErrors.businessName}
@@ -4344,9 +4501,14 @@ const SellerOnboarding = () => {
                           Example: {GST_EXAMPLE}
                         </p>
                       )}
-                    <CharacterLimitHint value={profileForm.gstNumber} maxLength={15} />
+                    {/* <CharacterLimitHint
+                      value={profileForm.gstNumber}
+                      maxLength={15}
+                    /> */}
                     {profileErrors.gstNumber && (
-                      <p className={BUSINESS_FIELD_ERROR_CLASS}>{profileErrors.gstNumber}</p>
+                      <p className={BUSINESS_FIELD_ERROR_CLASS}>
+                        {profileErrors.gstNumber}
+                      </p>
                     )}
                   </div>
 
@@ -4368,7 +4530,10 @@ const SellerOnboarding = () => {
                       pattern="^[^\s@]+@[^\s@]+\.[^\s@]+$"
                       required
                     />
-                    <CharacterLimitHint value={profileForm.supportEmail} maxLength={180} />
+                    {/* <CharacterLimitHint
+                      value={profileForm.supportEmail}
+                      maxLength={180}
+                    /> */}
                     {profileErrors.supportEmail ? (
                       <p className={BUSINESS_FIELD_ERROR_CLASS}>
                         {profileErrors.supportEmail}
@@ -4397,7 +4562,10 @@ const SellerOnboarding = () => {
                       maxLength={10}
                       required
                     />
-                    <CharacterLimitHint value={profileForm.supportPhone} maxLength={10} />
+                    {/* <CharacterLimitHint
+                      value={profileForm.supportPhone}
+                      maxLength={10}
+                    /> */}
                     {profileErrors.supportPhone && (
                       <p className={BUSINESS_FIELD_ERROR_CLASS}>
                         {profileErrors.supportPhone}
@@ -4417,7 +4585,10 @@ const SellerOnboarding = () => {
                       onChange={onProfileChange}
                       maxLength={19}
                     />
-                    <CharacterLimitHint value={profileForm.udyogAadhaarNumber} maxLength={19} />
+                    {/* <CharacterLimitHint
+                      value={profileForm.udyogAadhaarNumber}
+                      maxLength={19}
+                    /> */}
                     {profileErrors.udyogAadhaarNumber && (
                       <p className={BUSINESS_FIELD_ERROR_CLASS}>
                         {profileErrors.udyogAadhaarNumber}
@@ -4437,7 +4608,10 @@ const SellerOnboarding = () => {
                       value={profileForm.businessWebsite}
                       onChange={onProfileChange}
                     />
-                    <CharacterLimitHint value={profileForm.businessWebsite} maxLength={URL_MAX_LENGTH} />
+                    {/* <CharacterLimitHint
+                      value={profileForm.businessWebsite}
+                      maxLength={URL_MAX_LENGTH}
+                    /> */}
                     {profileErrors.businessWebsite && (
                       <p className={BUSINESS_FIELD_ERROR_CLASS}>
                         {profileErrors.businessWebsite}
@@ -4457,7 +4631,7 @@ const SellerOnboarding = () => {
                       maxLength={DESCRIPTION_MAX_LENGTH}
                       aria-describedby="description-count"
                       placeholder="Business Description"
-                      className={`${STEP_ONE_INPUT_CLASS} block !h-auto !min-h-[96px] resize-y !pt-4 !pb-3 leading-5`}
+                      className="admin-input block min-h-[96px] resize-y !pt-4 !pb-3 text-[14px] font-medium leading-5 text-[#111827] placeholder:font-normal placeholder:text-[#9a96a6]"
                       value={profileForm.description}
                       onChange={onProfileChange}
                       required
@@ -4467,16 +4641,20 @@ const SellerOnboarding = () => {
                       className="mt-[6px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-4 text-[#6b7280]"
                     >
                       <span>
-                        {(profileForm.description || "").length >= DESCRIPTION_MAX_LENGTH
+                        {(profileForm.description || "").length >=
+                        DESCRIPTION_MAX_LENGTH
                           ? `Maximum limit of ${DESCRIPTION_MAX_LENGTH} characters reached.`
                           : `Use ${DESCRIPTION_MIN_LENGTH}–${DESCRIPTION_MAX_LENGTH} characters and at least 5 words.`}
                       </span>
                       <span>
-                        {(profileForm.description || "").length} / {DESCRIPTION_MAX_LENGTH}
+                        {(profileForm.description || "").length} /{" "}
+                        {DESCRIPTION_MAX_LENGTH}
                       </span>
                     </div>
                     {profileErrors.description && (
-                      <p className={BUSINESS_FIELD_ERROR_CLASS}>{profileErrors.description}</p>
+                      <p className={BUSINESS_FIELD_ERROR_CLASS}>
+                        {profileErrors.description}
+                      </p>
                     )}
                   </div>
 
@@ -4545,12 +4723,14 @@ const SellerOnboarding = () => {
                       className="mt-[6px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-4 text-[#6b7280]"
                     >
                       <span>
-                        {(profileForm.businessAddressLine1 || "").length >= ADDRESS_LINE_MAX_LENGTH
+                        {(profileForm.businessAddressLine1 || "").length >=
+                        ADDRESS_LINE_MAX_LENGTH
                           ? `Maximum limit of ${ADDRESS_LINE_MAX_LENGTH} characters reached.`
                           : `Maximum ${ADDRESS_LINE_MAX_LENGTH} characters.`}
                       </span>
                       <span>
-                        {(profileForm.businessAddressLine1 || "").length} / {ADDRESS_LINE_MAX_LENGTH}
+                        {(profileForm.businessAddressLine1 || "").length} /{" "}
+                        {ADDRESS_LINE_MAX_LENGTH}
                       </span>
                     </div>
                     {profileErrors.businessAddressLine1 && (
@@ -4578,12 +4758,14 @@ const SellerOnboarding = () => {
                       className="mt-[6px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-4 text-[#6b7280]"
                     >
                       <span>
-                        {(profileForm.businessAddressLine2 || "").length >= ADDRESS_LINE_MAX_LENGTH
+                        {(profileForm.businessAddressLine2 || "").length >=
+                        ADDRESS_LINE_MAX_LENGTH
                           ? `Maximum limit of ${ADDRESS_LINE_MAX_LENGTH} characters reached.`
                           : `Maximum ${ADDRESS_LINE_MAX_LENGTH} characters.`}
                       </span>
                       <span>
-                        {(profileForm.businessAddressLine2 || "").length} / {ADDRESS_LINE_MAX_LENGTH}
+                        {(profileForm.businessAddressLine2 || "").length} /{" "}
+                        {ADDRESS_LINE_MAX_LENGTH}
                       </span>
                     </div>
                     {profileErrors.businessAddressLine2 && (
@@ -4661,12 +4843,14 @@ const SellerOnboarding = () => {
                       className="mt-[6px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-4 text-[#6b7280]"
                     >
                       <span>
-                        {(profileForm.businessAddressCity || "").length >= CITY_MAX_LENGTH
+                        {(profileForm.businessAddressCity || "").length >=
+                        CITY_MAX_LENGTH
                           ? `Maximum limit of ${CITY_MAX_LENGTH} characters reached.`
                           : `Use ${CITY_MIN_LENGTH}–${CITY_MAX_LENGTH} characters.`}
                       </span>
                       <span>
-                        {(profileForm.businessAddressCity || "").length} / {CITY_MAX_LENGTH}
+                        {(profileForm.businessAddressCity || "").length} /{" "}
+                        {CITY_MAX_LENGTH}
                       </span>
                     </div>
                     {profileErrors.businessAddressCity && (
@@ -4692,7 +4876,10 @@ const SellerOnboarding = () => {
                       title="Enter a valid 6-digit Indian PIN code"
                       required
                     />
-                    <CharacterLimitHint value={profileForm.businessAddressPostalCode} maxLength={6} />
+                    {/* <CharacterLimitHint
+                      value={profileForm.businessAddressPostalCode}
+                      maxLength={6}
+                    /> */}
                     {profileErrors.businessAddressPostalCode && (
                       <p className={ERROR_CLASS}>
                         {profileErrors.businessAddressPostalCode}
@@ -4721,12 +4908,14 @@ const SellerOnboarding = () => {
                       className="mt-[6px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-4 text-[#6b7280]"
                     >
                       <span>
-                        {(profileForm.pickupLine1 || "").length >= ADDRESS_LINE_MAX_LENGTH
+                        {(profileForm.pickupLine1 || "").length >=
+                        ADDRESS_LINE_MAX_LENGTH
                           ? `Maximum limit of ${ADDRESS_LINE_MAX_LENGTH} characters reached.`
                           : `Maximum ${ADDRESS_LINE_MAX_LENGTH} characters.`}
                       </span>
                       <span>
-                        {(profileForm.pickupLine1 || "").length} / {ADDRESS_LINE_MAX_LENGTH}
+                        {(profileForm.pickupLine1 || "").length} /{" "}
+                        {ADDRESS_LINE_MAX_LENGTH}
                       </span>
                     </div>
                     {profileErrors.pickupLine1 && (
@@ -4752,12 +4941,14 @@ const SellerOnboarding = () => {
                       className="mt-[6px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-4 text-[#6b7280]"
                     >
                       <span>
-                        {(profileForm.pickupLine2 || "").length >= ADDRESS_LINE_MAX_LENGTH
+                        {(profileForm.pickupLine2 || "").length >=
+                        ADDRESS_LINE_MAX_LENGTH
                           ? `Maximum limit of ${ADDRESS_LINE_MAX_LENGTH} characters reached.`
                           : `Maximum ${ADDRESS_LINE_MAX_LENGTH} characters.`}
                       </span>
                       <span>
-                        {(profileForm.pickupLine2 || "").length} / {ADDRESS_LINE_MAX_LENGTH}
+                        {(profileForm.pickupLine2 || "").length} /{" "}
+                        {ADDRESS_LINE_MAX_LENGTH}
                       </span>
                     </div>
                     {profileErrors.pickupLine2 && (
@@ -4828,12 +5019,14 @@ const SellerOnboarding = () => {
                       className="mt-[6px] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-4 text-[#6b7280]"
                     >
                       <span>
-                        {(profileForm.pickupCity || "").length >= CITY_MAX_LENGTH
+                        {(profileForm.pickupCity || "").length >=
+                        CITY_MAX_LENGTH
                           ? `Maximum limit of ${CITY_MAX_LENGTH} characters reached.`
                           : `Use ${CITY_MIN_LENGTH}–${CITY_MAX_LENGTH} characters.`}
                       </span>
                       <span>
-                        {(profileForm.pickupCity || "").length} / {CITY_MAX_LENGTH}
+                        {(profileForm.pickupCity || "").length} /{" "}
+                        {CITY_MAX_LENGTH}
                       </span>
                     </div>
                     {profileErrors.pickupCity && (
@@ -4857,7 +5050,10 @@ const SellerOnboarding = () => {
                       title="Enter a valid 6-digit Indian PIN code"
                       required
                     />
-                    <CharacterLimitHint value={profileForm.pickupPostalCode} maxLength={6} />
+                    {/* <CharacterLimitHint
+                      value={profileForm.pickupPostalCode}
+                      maxLength={6}
+                    /> */}
                     {profileErrors.pickupPostalCode && (
                       <p className={ERROR_CLASS}>
                         {profileErrors.pickupPostalCode}
@@ -4915,15 +5111,50 @@ const SellerOnboarding = () => {
                     </div>
                   )}
 
-                <div className="mb-5 rounded-md border border-gray-200 bg-gray-50 px-4 py-3" role="status" aria-live="polite">
-                  <p className="text-sm font-semibold">Bank verification: {bankVerified ? "Verified" : bankVerification.signature === bankSignature ? String(bankVerification.status || "not_submitted").replaceAll("_", " ") : "Not verified"}</p>
-                  <p className="mt-1 text-sm">{bankVerification.signature === bankSignature ? bankVerification.message || "Verify this bank account before continuing." : "Verify these bank details before continuing."}</p>
-                  {bankVerification.signature === bankSignature && bankVerification.beneficiaryName && <p className="mt-1 text-sm">Bank beneficiary: {bankVerification.beneficiaryName}</p>}
-                  <button type="button" className="admin-btn-secondary mt-3" disabled={isOnboardingLoading || bankChecking || !canCheckBankDestination(bankForm)} onClick={checkBankVerification}>
+                <div
+                  className="mb-5 rounded-md border border-gray-200 bg-gray-50 px-4 py-3"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <p className="text-sm font-semibold">
+                    Bank verification:{" "}
+                    {bankVerified
+                      ? "Verified"
+                      : bankVerification.signature === bankSignature
+                        ? String(
+                            bankVerification.status || "not_submitted",
+                          ).replaceAll("_", " ")
+                        : "Not verified"}
+                  </p>
+                  <p className="mt-1 text-sm">
+                    {bankVerification.signature === bankSignature
+                      ? bankVerification.message ||
+                        "Verify this bank account before continuing."
+                      : "Verify these bank details before continuing."}
+                  </p>
+                  {bankVerification.signature === bankSignature &&
+                    bankVerification.beneficiaryName && (
+                      <p className="mt-1 text-sm">
+                        Bank beneficiary: {bankVerification.beneficiaryName}
+                      </p>
+                    )}
+                  <button
+                    type="button"
+                    className="admin-btn-secondary mt-3"
+                    disabled={
+                      isOnboardingLoading ||
+                      bankChecking ||
+                      !canCheckBankDestination(bankForm)
+                    }
+                    onClick={checkBankVerification}
+                  >
                     {bankChecking ? "Checking..." : "Check verification status"}
                   </button>
                 </div>
-                <fieldset disabled={isOnboardingLoading || bankChecking} className="grid w-full grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2">
+                <fieldset
+                  disabled={isOnboardingLoading || bankChecking}
+                  className="grid w-full grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2"
+                >
                   <div>
                     <label className="mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]">
                       Account Holder Name {STEP_ONE_REQUIRED}
@@ -4936,7 +5167,10 @@ const SellerOnboarding = () => {
                       onChange={onBankChange}
                       maxLength={180}
                     />
-                    <CharacterLimitHint value={bankForm.accountHolderName} maxLength={PERSON_NAME_MAX_LENGTH} />
+                    {/* <CharacterLimitHint
+                      value={bankForm.accountHolderName}
+                      maxLength={PERSON_NAME_MAX_LENGTH}
+                    /> */}
                     {profileErrors.accountHolderName && (
                       <p className={ERROR_CLASS}>
                         {profileErrors.accountHolderName}
@@ -4956,7 +5190,10 @@ const SellerOnboarding = () => {
                       minLength={BANK_NAME_MIN_LENGTH}
                       maxLength={120}
                     />
-                    <CharacterLimitHint value={bankForm.bankName} maxLength={120} />
+                    {/* <CharacterLimitHint
+                      value={bankForm.bankName}
+                      maxLength={120}
+                    /> */}
                     {profileErrors.bankName && (
                       <p className={ERROR_CLASS}>{profileErrors.bankName}</p>
                     )}
@@ -4973,7 +5210,10 @@ const SellerOnboarding = () => {
                       onChange={onBankChange}
                       maxLength={18}
                     />
-                    <CharacterLimitHint value={bankForm.accountNumber} maxLength={18} />
+                    {/* <CharacterLimitHint
+                      value={bankForm.accountNumber}
+                      maxLength={18}
+                    /> */}
                     {profileErrors.accountNumber && (
                       <p className={ERROR_CLASS}>
                         {profileErrors.accountNumber}
@@ -4981,13 +5221,35 @@ const SellerOnboarding = () => {
                     )}
                   </div>
                   <div>
-                    <label htmlFor="bankAccountConfirmation" className="mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]">
+                    <label
+                      htmlFor="bankAccountConfirmation"
+                      className="mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]"
+                    >
                       Confirm Account Number {STEP_ONE_REQUIRED}
                     </label>
-                    <input id="bankAccountConfirmation" name="accountNumberConfirmation" inputMode="numeric" autoComplete="off" maxLength={18}
-                      className={STEP_ONE_INPUT_CLASS} value={accountNumberConfirmation}
-                      onChange={(event) => { setAccountNumberConfirmation(onlyDigits(event.target.value, 18)); setProfileErrors((prev) => ({ ...prev, accountNumberConfirmation: null })); }} />
-                    {profileErrors.accountNumberConfirmation && <p className={ERROR_CLASS}>{profileErrors.accountNumberConfirmation}</p>}
+                    <input
+                      id="bankAccountConfirmation"
+                      name="accountNumberConfirmation"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={18}
+                      className={STEP_ONE_INPUT_CLASS}
+                      value={accountNumberConfirmation}
+                      onChange={(event) => {
+                        setAccountNumberConfirmation(
+                          onlyDigits(event.target.value, 18),
+                        );
+                        setProfileErrors((prev) => ({
+                          ...prev,
+                          accountNumberConfirmation: null,
+                        }));
+                      }}
+                    />
+                    {profileErrors.accountNumberConfirmation && (
+                      <p className={ERROR_CLASS}>
+                        {profileErrors.accountNumberConfirmation}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]">
@@ -5001,7 +5263,10 @@ const SellerOnboarding = () => {
                       onChange={onBankChange}
                       maxLength={11}
                     />
-                    <CharacterLimitHint value={bankForm.ifscCode} maxLength={11} />
+                    {/* <CharacterLimitHint
+                      value={bankForm.ifscCode}
+                      maxLength={11}
+                    /> */}
                     {profileErrors.ifscCode && (
                       <p className={ERROR_CLASS}>{profileErrors.ifscCode}</p>
                     )}
@@ -5018,7 +5283,10 @@ const SellerOnboarding = () => {
                       onChange={onBankChange}
                       maxLength={120}
                     />
-                    <CharacterLimitHint value={bankForm.branchName} maxLength={120} />
+                    {/* <CharacterLimitHint
+                      value={bankForm.branchName}
+                      maxLength={120}
+                    /> */}
                     {profileErrors.branchName && (
                       <p className={ERROR_CLASS}>{profileErrors.branchName}</p>
                     )}
@@ -5060,11 +5328,23 @@ const SellerOnboarding = () => {
                   Back
                 </button>
                 <button
-                  disabled={isOnboardingLoading || bankChecking || (!bankVerified && bankVerification.signature === bankSignature && ["pending", "review_required"].includes(bankVerification.status))}
+                  disabled={
+                    isOnboardingLoading ||
+                    bankChecking ||
+                    (!bankVerified &&
+                      bankVerification.signature === bankSignature &&
+                      ["pending", "review_required"].includes(
+                        bankVerification.status,
+                      ))
+                  }
                   className={PRIMARY_BUTTON_CLASS}
                   type="submit"
                 >
-                  {isOnboardingLoading ? "Saving..." : bankVerified || bankVerification.mode === "static" ? "Continue" : "Verify bank account and continue"}
+                  {isOnboardingLoading
+                    ? "Saving..."
+                    : bankVerified || bankVerification.mode === "static"
+                      ? "Continue"
+                      : "Verify bank account and continue"}
                 </button>
               </OnboardingActions>
             </form>
@@ -5125,10 +5405,12 @@ const SellerOnboarding = () => {
                         getFileNameFromUrl(documentUrls.panDocumentUrl, "-")
                       }
                       previewUrl={documentUrls.panDocumentUrl}
-                      onPreview={() => setReviewImagePreview({
-                        label: "PAN Card Softcopy",
-                        url: documentUrls.panDocumentUrl,
-                      })}
+                      onPreview={() =>
+                        setReviewImagePreview({
+                          label: "PAN Card Softcopy",
+                          url: documentUrls.panDocumentUrl,
+                        })
+                      }
                     />
                     <ReviewFileInput
                       label="Aadhaar Front Softcopy"
@@ -5137,10 +5419,12 @@ const SellerOnboarding = () => {
                         getFileNameFromUrl(documentUrls.aadhaarFrontUrl, "-")
                       }
                       previewUrl={documentUrls.aadhaarFrontUrl}
-                      onPreview={() => setReviewImagePreview({
-                        label: "Aadhaar Front Softcopy",
-                        url: documentUrls.aadhaarFrontUrl,
-                      })}
+                      onPreview={() =>
+                        setReviewImagePreview({
+                          label: "Aadhaar Front Softcopy",
+                          url: documentUrls.aadhaarFrontUrl,
+                        })
+                      }
                     />
                     <ReviewFileInput
                       label="Aadhaar Back Softcopy"
@@ -5149,10 +5433,12 @@ const SellerOnboarding = () => {
                         getFileNameFromUrl(documentUrls.aadhaarBackUrl, "-")
                       }
                       previewUrl={documentUrls.aadhaarBackUrl}
-                      onPreview={() => setReviewImagePreview({
-                        label: "Aadhaar Back Softcopy",
-                        url: documentUrls.aadhaarBackUrl,
-                      })}
+                      onPreview={() =>
+                        setReviewImagePreview({
+                          label: "Aadhaar Back Softcopy",
+                          url: documentUrls.aadhaarBackUrl,
+                        })
+                      }
                     />
                   </div>
                 </ReviewSection>
@@ -5228,10 +5514,12 @@ const SellerOnboarding = () => {
                         getFileNameFromUrl(documentUrls.gstCertificateUrl, "-")
                       }
                       previewUrl={documentUrls.gstCertificateUrl}
-                      onPreview={() => setReviewImagePreview({
-                        label: "GST Certificate Softcopy",
-                        url: documentUrls.gstCertificateUrl,
-                      })}
+                      onPreview={() =>
+                        setReviewImagePreview({
+                          label: "GST Certificate Softcopy",
+                          url: documentUrls.gstCertificateUrl,
+                        })
+                      }
                     />
                     {(profileForm.udyogAadhaarDocumentFile?.name ||
                       documentUrls.udyogAadhaarDocumentUrl) && (
@@ -5245,10 +5533,12 @@ const SellerOnboarding = () => {
                           )
                         }
                         previewUrl={documentUrls.udyogAadhaarDocumentUrl}
-                        onPreview={() => setReviewImagePreview({
-                          label: "Udhyog Aadhaar Document",
-                          url: documentUrls.udyogAadhaarDocumentUrl,
-                        })}
+                        onPreview={() =>
+                          setReviewImagePreview({
+                            label: "Udhyog Aadhaar Document",
+                            url: documentUrls.udyogAadhaarDocumentUrl,
+                          })
+                        }
                       />
                     )}
                   </div>
@@ -5323,10 +5613,12 @@ const SellerOnboarding = () => {
                         getFileNameFromUrl(documentUrls.bankProofUrl, "-")
                       }
                       previewUrl={documentUrls.bankProofUrl}
-                      onPreview={() => setReviewImagePreview({
-                        label: "Bank Proof / Cancelled Cheque",
-                        url: documentUrls.bankProofUrl,
-                      })}
+                      onPreview={() =>
+                        setReviewImagePreview({
+                          label: "Bank Proof / Cancelled Cheque",
+                          url: documentUrls.bankProofUrl,
+                        })
+                      }
                       className="md:col-span-2"
                     />
                   </div>
