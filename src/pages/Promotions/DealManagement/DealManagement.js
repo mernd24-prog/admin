@@ -1157,7 +1157,8 @@ const DealManagement = () => {
           icon: (
             <MdEdit aria-hidden="true" size={16} className="text-amber-600" />
           ),
-          hidden: !can("deals", ACTIONS.UPDATE) ||
+          hidden:
+            !can("deals", ACTIONS.UPDATE) ||
             (!isAdminPanel() && !["draft", "rejected"].includes(status)),
           onClick: () => openEditDeal(row),
         },
@@ -1302,23 +1303,20 @@ const DealManagement = () => {
         />
       </div>
 
-      <Tabs
-        tabs={TAB_CONFIG.map((tab) => ({
-          value: tab.key,
-          label: tab.label,
-          count: tabCounts[tab.key] ?? 0,
-        }))}
-        activeTab={activeTab}
-        onChange={(value) => {
-          setActiveTab(value);
-          list.setPage?.(1);
-        }}
-      />
-      {/* {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          {error}
-        </div>
-      )} */}
+      <div className="mb-4">
+        <Tabs
+          tabs={TAB_CONFIG.map((tab) => ({
+            value: tab.key,
+            label: tab.label,
+            count: tabCounts[tab.key] ?? 0,
+          }))}
+          activeTab={activeTab}
+          onChange={(value) => {
+            setActiveTab(value);
+            list.setPage?.(1);
+          }}
+        />
+      </div>
 
       <DataTable
         columns={columns}
@@ -1516,7 +1514,11 @@ const DealManagement = () => {
                       ? formik.errors.maxQuantityPerOrder
                       : ""
                   }
-                  limitMessage={editingDeal ? "Optional. Leave blank for no per-order limit; otherwise enter 1 to 999,999,999." : "Required. Whole numbers only, maximum 9 digits (1 to 999,999,999)."}
+                  limitMessage={
+                    editingDeal
+                      ? "Optional. Leave blank for no per-order limit; otherwise enter 1 to 999,999,999."
+                      : "Required. Whole numbers only, maximum 9 digits (1 to 999,999,999)."
+                  }
                   showLengthCount={false}
                   onKeyDown={(event) => {
                     if (["-", "+", ".", "e", "E"].includes(event.key)) {
@@ -1528,16 +1530,31 @@ const DealManagement = () => {
 
               <div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Input name="startAt" type="datetime-local" label="Deal start" required
-                    value={form.startAt} onChange={formik.handleChange} onBlur={formik.handleBlur}
-                    error={formik.touched.startAt ? formik.errors.startAt : ""} />
-                  <Input name="endAt" type="datetime-local" label="Deal end" required
-                    value={form.endAt} onChange={formik.handleChange} onBlur={formik.handleBlur}
-                    error={formik.touched.endAt ? formik.errors.endAt : ""} />
+                  <Input
+                    name="startAt"
+                    type="datetime-local"
+                    label="Deal start"
+                    required
+                    value={form.startAt}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
+                    error={formik.touched.startAt ? formik.errors.startAt : ""}
+                  />
+                  <Input
+                    name="endAt"
+                    type="datetime-local"
+                    label="Deal end"
+                    required
+                    value={form.endAt}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
+                    error={formik.touched.endAt ? formik.errors.endAt : ""}
+                  />
                 </div>
                 <p className="mt-2 text-xs text-gray-500">
-                  Select dates and times in your local timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}).
-                  Approved deals start at the selected time.
+                  Select dates and times in your local timezone (
+                  {Intl.DateTimeFormat().resolvedOptions().timeZone}). Approved
+                  deals start at the selected time.
                 </p>
 
                 {(formik.touched.startAt || formik.touched.endAt) &&
