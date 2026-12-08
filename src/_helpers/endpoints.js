@@ -228,6 +228,7 @@ export const ENDPOINTS = {
     approve: (cancellationId) => `/cancellations/${cancellationId}/approve`,
     reject: (cancellationId) => `/cancellations/${cancellationId}/reject`,
     retry: (cancellationId) => `/cancellations/${cancellationId}/retry`,
+    syncRefund: (cancellationId) => `/cancellations/${cancellationId}/sync-refund`,
     approveRefund: (cancellationId) =>
       `/cancellations/${cancellationId}/approve-refund`,
     manualRefund: (cancellationId) =>

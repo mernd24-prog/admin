@@ -1,3 +1,5 @@
+import { apiRequest } from "../../../_helpers/apiConfig";
+import { ENDPOINTS } from "../../../_helpers/endpoints";
 import { cancellationRefundBreakdown } from "../../../utils/cancellationRefund";
 import { cancellationRequesterLabel } from "../../../utils/cancellationRequester";
 import React, { useCallback, useEffect, useState } from "react";
@@ -92,9 +94,7 @@ const CLASS_ACTION_ICON_BLUE = "text-blue-600";
 const CLASS_ACTION_ICON_RED = "text-red-600";
 const CLASS_ACTION_ICON_GREEN = "text-green-600";
 const CLASS_ACTION_ICON_ORANGE = "text-orange-600";
-const CLASS_MANUAL_REFUND_BODY = "p-4 space-y-4";
-const CLASS_MANUAL_REFUND_BUTTON =
-  "w-full py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 disabled:opacity-60";
+const CLASS_MANUAL_REFUND_BODY = "space-y-4";
 const CLASS_SECTION_TITLE = "mb-3 text-sm font-semibold text-gray-900";
 const CLASS_GRID_2_COL = "grid grid-cols-1 gap-3 sm:grid-cols-2";
 const CLASS_CARD_WHITE = "rounded-lg border border-gray-100 bg-white p-3";
@@ -291,6 +291,7 @@ const Cancellations = () => {
     item: null,
     note: "",
   });
+  const [manualRefundErrors, setManualRefundErrors] = useState({});
   const [manualRefund, setManualRefund] = useState({
     open: false,
     item: null,
@@ -485,6 +486,20 @@ const Cancellations = () => {
     }
   }, [isSeller, retryConfirm, dispatch, fetchCancellations]);
 
+  const handleSyncRefund = useCallback(async (row) => {
+    if (isSeller || actionLoading) return;
+    try {
+      setActionLoading(true);
+      await apiRequest("POST", ENDPOINTS.cancellations.syncRefund(row._id || row.id), {});
+      toast.success("Refund status checked with Razorpay");
+      await fetchCancellations();
+    } catch (err) {
+      toast.error(err?.message || "Unable to check refund status");
+    } finally {
+      setActionLoading(false);
+    }
+  }, [isSeller, actionLoading, fetchCancellations]);
+
   const handleManualRefund = useCallback(async () => {
     if (isSeller) {
       toast.error("Manual cancellation refund is admin-only");
@@ -492,18 +507,35 @@ const Cancellations = () => {
     }
     const { item, referenceId, proofUrl, note } = manualRefund;
     if (!item) return;
-    if (!referenceId.trim() || referenceId.trim().length < 3) {
-      toast.error("Reference ID is required (min 3 chars)");
+    if (item.providerRefundId || item.provider_refund_id || item.metadata?.refundSubmissionUncertain || ["queued", "submitting"].includes(item.metadata?.refundSubmissionState)) {
+      toast.error("An existing refund must be reconciled before recording a manual transfer.");
       return;
     }
+    const errors = {};
+    const reference = referenceId.trim();
+    const proof = proofUrl.trim();
+    if (reference.length < 3 || reference.length > 180) {
+      errors.referenceId = "Enter the refund transaction reference (3–180 characters).";
+    }
+    if (proof) {
+      try {
+        const url = new URL(proof);
+        if (!["http:", "https:"].includes(url.protocol) || proof.length > 1000) throw new Error("Invalid link");
+      } catch {
+        errors.proofUrl = "Enter a full http:// or https:// proof link, or leave this optional field blank.";
+      }
+    }
+    if (note.trim().length > 1000) errors.note = "Note must be 1,000 characters or fewer.";
+    setManualRefundErrors(errors);
+    if (Object.keys(errors).length) return;
     try {
       setActionLoading(true);
       await dispatch(
         completeCancellationRefund({
           cancellationId: item._id || item.id,
-          referenceId,
-          proofUrl: proofUrl || null,
-          note,
+          referenceId: reference,
+          proofUrl: proof || null,
+          note: note.trim(),
         }),
       ).unwrap();
       toast.success("Manual refund completed");
@@ -845,7 +877,17 @@ const Cancellations = () => {
             });
           }
 
-          if (!isSeller && row.status === "manual_review" && !row.metadata?.refundSubmissionUncertain && !["queued", "submitting"].includes(row.metadata?.refundSubmissionState)) {
+          if (!isSeller && row.providerRefundId && row.refundStatus !== "completed") {
+            actions.push({
+              label: "Check Razorpay Refund",
+              icon: <MdReplay aria-hidden="true" size={16} className={CLASS_ACTION_ICON_BLUE} />,
+              requiredModule: "cancellations",
+              requiredAction: ACTIONS.UPDATE,
+              onClick: () => handleSyncRefund(row),
+            });
+          }
+
+          if (!isSeller && row.status === "manual_review" && !row.providerRefundId && !row.provider_refund_id && !row.metadata?.refundSubmissionUncertain && !["queued", "submitting"].includes(row.metadata?.refundSubmissionState)) {
             if (
               !row.metadata?.refundSubmissionUncertain &&
               (row.paymentProvider === "razorpay" ||
@@ -1571,49 +1613,61 @@ const Cancellations = () => {
       {/* Manual refund modal */}
       <DefaultModal
         isOpen={manualRefund.open}
-        onClose={() =>
-          setManualRefund({
-            open: false,
-            item: null,
-            referenceId: "",
-            proofUrl: "",
-            note: "",
-          })
-        }
+        onClose={() => {
+          setManualRefundErrors({});
+          setManualRefund({ open: false, item: null, referenceId: "", proofUrl: "", note: "" });
+        }}
         title="Complete Manual Refund"
+        onSubmit={handleManualRefund}
+        submitButtonText="Complete Refund"
+        closeButtonText="Cancel"
+        loading={actionLoading}
       >
         <div className={CLASS_MANUAL_REFUND_BODY}>
+          <FormSection title="Record a completed refund"
+            description="Complete this only after the customer has received the refund. This action records the transfer; it does not send money.">
+            <p className="text-sm text-[var(--admin-muted)]">Use the bank transaction ID or UPI UTR as the reference. An order number or currency code is not a refund reference.</p>
+          </FormSection>
           <Input
-            label="Reference ID *"
+            label="Refund transaction reference"
+            required
+            maxLength={180}
+            disabled={actionLoading}
+            error={manualRefundErrors.referenceId}
             value={manualRefund.referenceId}
-            onChange={(e) =>
-              setManualRefund((p) => ({ ...p, referenceId: e.target.value }))
-            }
-            placeholder="Bank transfer / UPI reference..."
+            onChange={(e) => {
+              setManualRefund((p) => ({ ...p, referenceId: e.target.value }));
+              setManualRefundErrors((p) => ({ ...p, referenceId: "" }));
+            }}
+            placeholder="Bank transaction ID / UPI UTR"
           />
           <Input
-            label="Proof URL"
+            label="Refund proof link (optional)"
+            type="url"
+            maxLength={1000}
+            disabled={actionLoading}
+            error={manualRefundErrors.proofUrl}
+            helperText="Paste a full link to the refund receipt, not the order ID. Leave blank if unavailable."
             value={manualRefund.proofUrl}
-            onChange={(e) =>
-              setManualRefund((p) => ({ ...p, proofUrl: e.target.value }))
-            }
-            placeholder="https://..."
+            onChange={(e) => {
+              setManualRefund((p) => ({ ...p, proofUrl: e.target.value }));
+              setManualRefundErrors((p) => ({ ...p, proofUrl: "" }));
+            }}
+            placeholder="https://example.com/refund-receipt.pdf"
           />
           <Input
             label="Note"
+            type="textarea"
+            maxLength={1000}
+            disabled={actionLoading}
+            error={manualRefundErrors.note}
             value={manualRefund.note}
-            onChange={(e) =>
-              setManualRefund((p) => ({ ...p, note: e.target.value }))
-            }
+            onChange={(e) => {
+              setManualRefund((p) => ({ ...p, note: e.target.value }));
+              setManualRefundErrors((p) => ({ ...p, note: "" }));
+            }}
             placeholder="Additional notes..."
           />
-          <button
-            onClick={handleManualRefund}
-            disabled={actionLoading}
-            className={CLASS_MANUAL_REFUND_BUTTON}
-          >
-            {actionLoading ? "Processing..." : "Complete Refund"}
-          </button>
         </div>
       </DefaultModal>
     </div>
