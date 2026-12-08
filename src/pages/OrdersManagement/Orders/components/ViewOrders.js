@@ -2499,7 +2499,12 @@ const ShipmentCard = ({
             <div className="mt-1 text-xs text-[#65718b]">{seller}</div>
           )}
         </div>
-        <StatusBadge status={shipment.status || "not_created"} label={shipmentStatusLabel(shipment)} size="sm" dot />
+        <StatusBadge
+          status={shipment.status || "not_created"}
+          label={shipmentStatusLabel(shipment)}
+          size="sm"
+          dot
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">
@@ -3188,7 +3193,11 @@ const OrderSummary = () => {
   const statusOptions = useMemo(() => {
     if (isSeller) return [];
     const hasRequestLock = (order.items || []).some((item) => item.requestLock);
-    const canCancelUnlockedItem = (order.items || []).some((item) => !item.requestLock && Number(item.quantity || 0) > Number(item.cancelled_quantity || 0));
+    const canCancelUnlockedItem = (order.items || []).some(
+      (item) =>
+        !item.requestLock &&
+        Number(item.quantity || 0) > Number(item.cancelled_quantity || 0),
+    );
     const currentStatus = normalizeStatusKey(
       firstDefined(order.status, order.order_status),
     );
@@ -3212,7 +3221,8 @@ const OrderSummary = () => {
       paymentStatus === "captured" ||
       (paymentProvider === "cod" && paymentStatus === "authorized");
     const filteredNext = validNext.filter((s) => {
-      if (hasRequestLock && (s !== "cancelled" || !canCancelUnlockedItem)) return false;
+      if (hasRequestLock && (s !== "cancelled" || !canCancelUnlockedItem))
+        return false;
       if (!paidForFulfillment && PAYMENT_REQUIRED_STATUSES.has(s)) return false;
       if (isAdminOrderManager) return true;
       return true;
@@ -3220,7 +3230,8 @@ const OrderSummary = () => {
     const fallbackNext = ORDER_STATUS_VALUES.filter(
       (status) =>
         status !== currentStatus &&
-        (!hasRequestLock || (status === "cancelled" && canCancelUnlockedItem)) &&
+        (!hasRequestLock ||
+          (status === "cancelled" && canCancelUnlockedItem)) &&
         (paidForFulfillment || !PAYMENT_REQUIRED_STATUSES.has(status)),
     );
     const transitionOptions = (
@@ -3535,9 +3546,9 @@ const OrderSummary = () => {
                   <FaFile /> Manage Shipments
                 </button>
               )}
-              {(order.items || []).some((item) => item.requestLock) && (
+              {/* {(order.items || []).some((item) => item.requestLock) && (
                 <p role="status" className="text-xs text-amber-800">Some items have active cancellation, return, or replacement requests. Conflicting actions are unavailable until resolved.</p>
-              )}
+              )} */}
               {!isSeller && statusOptions.length > 0 && (
                 <PermissionGuard module="orders" action="status_change" hide>
                   <button type="button" onClick={openStatusModal}>
@@ -4442,17 +4453,32 @@ const OrderSummary = () => {
                       rows={[
                         {
                           label: "Refund",
-                          value: formatIndianNumber(cancellation.refundAmount ?? cancellation.refund_amount),
+                          value: formatIndianNumber(
+                            cancellation.refundAmount ??
+                              cancellation.refund_amount,
+                          ),
                         },
                         {
                           label: "Included shipping refund",
-                          value: cancellationRefundBreakdown(cancellation).shipping === null
-                            ? "Not recorded" : formatIndianNumber(cancellationRefundBreakdown(cancellation).shipping),
+                          value:
+                            cancellationRefundBreakdown(cancellation)
+                              .shipping === null
+                              ? "Not recorded"
+                              : formatIndianNumber(
+                                  cancellationRefundBreakdown(cancellation)
+                                    .shipping,
+                                ),
                         },
                         {
                           label: "Included platform fee / GST refund",
-                          value: cancellationRefundBreakdown(cancellation).platformFee === null
-                            ? "Not recorded" : formatIndianNumber(cancellationRefundBreakdown(cancellation).platformFee),
+                          value:
+                            cancellationRefundBreakdown(cancellation)
+                              .platformFee === null
+                              ? "Not recorded"
+                              : formatIndianNumber(
+                                  cancellationRefundBreakdown(cancellation)
+                                    .platformFee,
+                                ),
                         },
                         {
                           label: "Refund status",
@@ -5686,7 +5712,9 @@ const OrderSummary = () => {
                             const shipmentCancellable =
                               isItemShipmentCancellable(item);
                             const blocked =
-                              Boolean(item.requestLock) || remaining <= 0 || !shipmentCancellable;
+                              Boolean(item.requestLock) ||
+                              remaining <= 0 ||
+                              !shipmentCancellable;
 
                             const selected =
                               Object.prototype.hasOwnProperty.call(
@@ -5823,7 +5851,9 @@ const OrderSummary = () => {
                       </div>
 
                       <div>
-                        <span className="text-gray-500">Platform fee (including GST)</span>
+                        <span className="text-gray-500">
+                          Platform fee (including GST)
+                        </span>
                         <p className="font-semibold">
                           {formatIndianNumber(
                             state.cancellationPreview.platformFeeRefundAmount,

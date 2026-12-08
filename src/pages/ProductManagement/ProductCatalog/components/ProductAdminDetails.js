@@ -1,5 +1,5 @@
 import { formatReturnDuration } from "../../../../components/Shared/ReturnDurationInput";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
@@ -36,10 +36,6 @@ import {
 import Cards from "../../../../components/Cards/Cards";
 import TransparentButton from "../../../../components/Atoms/buttons/TransParentButton";
 import OrangeButton from "../../../../components/Atoms/buttons/OrangeButton";
-
-/* -------------------------------------------------------------------------- */
-/*                                  Constants                                 */
-/* -------------------------------------------------------------------------- */
 
 const sectionClass =
   "overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-shadow duration-200 hover:shadow-md";
@@ -168,6 +164,23 @@ const ProductAdminDetails = () => {
     selector?.updateProductsData?.normalized?.data ||
     selector?.updateProductsData?.data?.data ||
     {};
+
+  const statusHistoryReason = useMemo(() => {
+    if (!Array.isArray(product?.statusHistory)) return "";
+    const match = [...product.statusHistory]
+      .reverse()
+      .find(
+        (entry) =>
+          entry?.toStatus === product?.status &&
+          String(entry?.reason || "").trim(),
+      );
+    return String(match?.reason || "").trim();
+  }, [product?.status, product?.statusHistory]);
+
+  const statusReason =
+    product?.status === "rejected" || product?.status === "inactive"
+      ? String(product?.rejectionReason || statusHistoryReason || "").trim()
+      : "";
 
   const revisionData = getSliceData(selector?.getProductRevisionsData);
 
@@ -601,30 +614,6 @@ const ProductAdminDetails = () => {
       </div>
 
       {/* ------------------------------------------------------------------ */}
-      {/* Rejection Alert                                                    */}
-      {/* ------------------------------------------------------------------ */}
-
-      {product.status === "rejected" && product.rejectionReason && (
-        <div className="mb-6 overflow-hidden rounded-2xl border border-red-200 bg-white shadow-sm">
-          <div className="flex items-start gap-3 border-l-4 border-red-500 bg-gradient-to-r from-red-50 to-white px-5 py-4">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-100 text-sm font-bold text-red-600">
-              !
-            </div>
-
-            <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-[0.1em] text-red-700">
-                Product Rejected
-              </p>
-
-              <p className="mt-1 text-sm font-medium leading-6 text-red-600">
-                {product.rejectionReason}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ------------------------------------------------------------------ */}
       {/* Tabs                                                               */}
       {/* ------------------------------------------------------------------ */}
 
@@ -684,7 +673,9 @@ const ProductAdminDetails = () => {
                   product.brandName ||
                   product.brandRef?.name ||
                   (typeof product.brand === "object"
-                    ? product.brand?.brandName || product.brand?.name || product.brand?.label
+                    ? product.brand?.brandName ||
+                      product.brand?.name ||
+                      product.brand?.label
                     : /^[a-f\d]{24}$/i.test(product.brand || "")
                       ? ""
                       : product.brand) ||
@@ -726,6 +717,19 @@ const ProductAdminDetails = () => {
                 label="Approved At"
                 value={formatDateTime12Hour(product.approvedAt)}
               />
+
+              {statusReason && (
+                <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-red-200 bg-red-50/50 px-4 py-3">
+                  <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-red-600">
+                    {product.status === "rejected"
+                      ? "Rejection Reason"
+                      : "Inactive Reason"}
+                  </p>
+                  <p className="break-words text-sm font-semibold leading-5 text-red-700">
+                    {statusReason}
+                  </p>
+                </div>
+              )}
             </div>
           </ContentPanel>
         )}
