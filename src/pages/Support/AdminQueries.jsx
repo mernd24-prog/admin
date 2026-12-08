@@ -767,7 +767,7 @@ const AdminQueries = () => {
 
                   {/* Admin Note */}
                   <FormInput
-                    label="New Admin Note"
+                    label="Message to User"
                     value={statusForm.adminNotes}
                     onChange={(event) =>
                       setStatusForm((prev) => ({
@@ -775,7 +775,7 @@ const AdminQueries = () => {
                         adminNotes: event.target.value,
                       }))
                     }
-                    placeholder="Add a note for this status update..."
+                    placeholder="Add a message visible to the user and included in their email..."
                     type="textarea"
                   />
                 </div>
