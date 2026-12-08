@@ -369,17 +369,20 @@ function ProductSearch({ sellerId, value, onSelect, error }) {
             .filter((variant) => variant.status !== "inactive")
             .map((variant) => {
               const attributes = variant.attributes || {};
-              const description =
-                variant.title ||
-                Object.entries(attributes)
-                  .map(([key, value]) => `${key}: ${value}`)
-                  .join(", ") ||
-                variant.sku;
+              const attributeText = Object.entries(attributes)
+                .map(([key, value]) => `${key}: ${value}`)
+                .join(", ");
+              const description = variant.title || attributeText || "";
+              const skuSuffix = variant.sku ? ` (${variant.sku})` : "";
+              const label =
+                description && description !== variant.sku
+                  ? `${product.label} – ${description}${skuSuffix}`
+                  : `${product.label}${skuSuffix}`;
               const option = {
                 ...product,
                 variantId: String(variant._id || variant.id || ""),
                 variantSku: variant.sku,
-                label: `${product.label} – ${description} (${variant.sku})`,
+                label,
                 price: variant.salePrice ?? variant.price ?? product.price,
                 stock: Math.max(
                   0,
@@ -1406,7 +1409,7 @@ const DealManagement = () => {
               <Input
                 label="Deal Title"
                 name="title"
-                maxLength={150}
+                maxLength={200}
                 minLength={2}
                 limitMessage="Deal title must be between 2 and 150 characters."
                 value={form.title}
