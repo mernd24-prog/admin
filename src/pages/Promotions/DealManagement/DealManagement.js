@@ -1162,6 +1162,7 @@ const DealManagement = () => {
           ),
           hidden:
             !can("deals", ACTIONS.UPDATE) ||
+            status === "expired" ||
             (!isAdminPanel() && !["draft", "rejected"].includes(status)),
           onClick: () => openEditDeal(row),
         },
