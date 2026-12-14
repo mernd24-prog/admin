@@ -26,6 +26,7 @@ import { formatDateTime12Hour } from "../../utils/formatters";
 import { useNavigate } from "react-router-dom";
 import { exportToExcelWorkbook } from "../../_helpers/exportToCsv";
 import DefaultMiddleModal from "../../components/Atoms/Modal/DefaultMiddleModal ";
+import ImageGallery from "../../components/Atoms/ImageGallery/ImageGallery";
 
 const STATUS_OPTIONS = [
   { value: "", label: "Active" },
@@ -47,19 +48,24 @@ const getPaginationTotal = (payload = {}, fallback = 0) =>
       fallback,
   );
 
-const productImageCell = (row = {}) => (
-  <ImageThumbnail
-    src={getProductImages(row)[0]}
-    images={getProductImages(row)}
-    alt={row.productTitle || "Product"}
-    size="sm"
-    className="!rounded-md border-[var(--admin-line)] bg-white"
-    fallbackIcon={<MdImageNotSupported size={20} />}
-    showZoomIcon
-    showViewButton={getProductImages(row).length > 0}
-    viewButtonText="View"
-  />
-);
+const productImageCell = (row = {}, onView) => {
+  const images = getProductImages(row);
+
+  return (
+    <ImageThumbnail
+      src={images[0]}
+      images={images}
+      alt={row.productTitle || "Product"}
+      size="sm"
+      className="!rounded-md border-[var(--admin-line)] bg-white"
+      fallbackIcon={<MdImageNotSupported size={20} />}
+      showZoomIcon
+      showViewButton={images.length > 0}
+      viewButtonText="View"
+      onClick={images.length > 0 ? () => onView?.(images) : undefined}
+    />
+  );
+};
 
 const productNameCell = (row = {}) => (
   <div className="min-w-[180px] max-w-[300px]">
@@ -68,9 +74,6 @@ const productNameCell = (row = {}) => (
       title={row.productTitle || "Untitled product"}
     >
       {row.productTitle || "Untitled product"}
-    </p>
-    <p className="truncate text-xs text-[var(--admin-muted)]">
-      {row.variantTitle || row.sku || "Default variant"}
     </p>
   </div>
 );
@@ -98,6 +101,20 @@ const StockNotifications = () => {
   // Queue emails modal states
   const [isQueueModalOpen, setIsQueueModalOpen] = useState(false);
   const [emailMessage, setEmailMessage] = useState(DEFAULT_EMAIL_MESSAGE);
+  const [galleryImages, setGalleryImages] = useState([]);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+
+  const openImageGallery = useCallback((images = []) => {
+    const normalized = Array.isArray(images) ? images.filter(Boolean) : [];
+    if (!normalized.length) return;
+    setGalleryImages(normalized);
+    setGalleryOpen(true);
+  }, []);
+
+  const closeImageGallery = useCallback(() => {
+    setGalleryOpen(false);
+    setGalleryImages([]);
+  }, []);
 
   const selectedStatusOption = useMemo(
     () =>
@@ -268,7 +285,7 @@ const StockNotifications = () => {
         label: "Image",
         headerClassName: "text-center",
         cellClassName: "text-center",
-        render: (_, row) => productImageCell(row),
+        render: (_, row) => productImageCell(row, openImageGallery),
       },
       { key: "customer", label: "User", render: (_, row) => userCell(row) },
       {
@@ -312,7 +329,7 @@ const StockNotifications = () => {
           ]
         : []),
     ],
-    [sellerView],
+    [sellerView, openImageGallery],
   );
 
   // Excel export columns
@@ -435,14 +452,18 @@ const StockNotifications = () => {
         filterBar={
           <FilterBar
             filters={FILTER_FIELDS}
-            listPage={{
-              page,
-              pageSize,
-              search,
-              setPage,
-              setPageSize,
-              setSearch,
+            values={{ status }}
+            onChange={(key, value) => {
+              if (key === "status") {
+                setStatus(value || "");
+                setPage(1);
+              }
             }}
+            onClear={() => {
+              setStatus("");
+              setPage(1);
+            }}
+            activeCount={status ? 1 : 0}
             loading={loading}
           />
         }
@@ -536,6 +557,12 @@ const StockNotifications = () => {
           </div>
         </div>
       </DefaultMiddleModal>
+
+      <ImageGallery
+        images={galleryImages}
+        isOpen={galleryOpen}
+        onClose={closeImageGallery}
+      />
     </div>
   );
 };

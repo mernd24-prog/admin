@@ -95,28 +95,31 @@ export default function FinanceEarnings() {
    * FILTERED ROWS
    */
   const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase();
+    const rawNeedle = search.trim().toLowerCase();
+    const needle = rawNeedle.replace(/^#+/, "");
 
     return rows.filter((row) => {
       const mapped = sellerFinanceStatus(row).key;
 
       const statusMatch = !status || mapped === status;
 
+      const searchable = [
+        row.orderNumber,
+        row.order_number,
+        row.orderId,
+        row.order_id,
+        row.productTitle,
+        row.productName,
+        row.sku,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
       const searchMatch =
-        !needle ||
-        [
-          row.orderNumber,
-          row.order_number,
-          row.orderId,
-          row.order_id,
-          row.productTitle,
-          row.productName,
-          row.sku,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase()
-          .includes(needle);
+        !rawNeedle ||
+        searchable.includes(rawNeedle) ||
+        (Boolean(needle) && searchable.includes(needle));
 
       return statusMatch && searchMatch;
     });

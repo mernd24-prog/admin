@@ -569,6 +569,16 @@ const ShipmentTracking = () => {
         label: shipmentStepLabel(value),
       })),
     },
+    {
+      key: "cod",
+      type: "select",
+      label: "Payment Type",
+      placeholder: "All Payment Types",
+      options: [
+        { value: "true", label: "COD" },
+        { value: "false", label: "Prepaid" },
+      ],
+    },
     { key: "fromDate", type: "date", label: "From" },
     { key: "toDate", type: "date", label: "To" },
   ];
@@ -790,7 +800,7 @@ const ShipmentTracking = () => {
   const resolvingInitialOrder = Boolean(
     initialOrderId && !initialShipmentId && !initialOrderFilterApplied,
   );
-  const visibleShipmentRows = resolvingInitialOrder
+  const baseShipmentRows = resolvingInitialOrder
     ? shipmentPayload.list.filter((row) => {
         const orderId =
           row?.order_id ??
@@ -804,9 +814,17 @@ const ShipmentTracking = () => {
         return String(orderId ?? "") === String(initialOrderId);
       })
     : shipmentPayload.list;
+  const visibleShipmentRows =
+    filters.cod === "true" || filters.cod === "false"
+      ? baseShipmentRows.filter(
+          (row) => isCodPayment(row?.cod, row) === (filters.cod === "true"),
+        )
+      : baseShipmentRows;
   const visibleShipmentTotal = resolvingInitialOrder
     ? visibleShipmentRows.length
-    : shipmentPayload.total || shipmentPayload.list.length;
+    : filters.cod && visibleShipmentRows.length !== baseShipmentRows.length
+      ? visibleShipmentRows.length
+      : shipmentPayload.total || visibleShipmentRows.length;
 
   useEffect(() => {
     fetchShipments();

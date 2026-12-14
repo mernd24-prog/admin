@@ -23,12 +23,14 @@ import { axiosPrivate as axiosProvider } from "../../../_helpers/axiosProvider";
 import { ENDPOINTS } from "../../../_helpers/endpoints";
 import {
   getMyPromotionFundingLedger,
+  getSellerCommissions,
   getSellerPayouts,
   getMySellerWalletSummary,
 } from "../../../Redux/sellerCommissionsSlice";
 import {
   FinanceStatusCell,
   financeDateTime,
+  financeList,
   financeMoney,
   financeAmounts,
   sellerFinanceStatus,
@@ -61,9 +63,13 @@ export default function FinanceAdjustments() {
   const payoutsState = useSelector(
     (store) => store.sellerCommissions?.myPayoutsData || {},
   );
+  const commissionsState = useSelector(
+    (store) => store.sellerCommissions?.myCommissionsData || {},
+  );
   const promotionPayload = unwrapFinance(promotionState);
   const wallet = unwrapFinance(walletState);
   const payoutPayload = unwrapFinance(payoutsState);
+  const commissionRows = financeList(commissionsState);
   const totals = promotionPayload.totals || {};
   const balances = wallet.balances || {};
   const [codRows, setCodRows] = useState([]);
@@ -84,6 +90,9 @@ export default function FinanceAdjustments() {
         dispatch(getMySellerWalletSummary({ limit: 100, offset: 0 })).unwrap(),
         dispatch(getSellerPayouts({ limit: 100, offset: 0 })).unwrap(),
         axiosProvider.get(ENDPOINTS.payments.myCodCollections),
+        dispatch(getSellerCommissions({ limit: 100, offset: 0 }))
+          .unwrap()
+          .catch(() => null),
       ]);
       const codData = codResponse?.data?.data;
       setCodRows(
@@ -111,6 +120,29 @@ export default function FinanceAdjustments() {
       : [];
     const walletItems = Array.isArray(wallet.items) ? wallet.items : [];
     const payoutItems = Array.isArray(payoutPayload.items) ? payoutPayload.items : [];
+    const orderNumberByOrderId = {};
+    [...commissionRows, ...promotionRows, ...codRows, ...payoutItems, ...walletItems].forEach(
+      (item) => {
+        const oid = item?.orderId || item?.order_id;
+        const num =
+          item?.orderNumber ||
+          item?.order_number ||
+          item?.order?.orderNumber ||
+          item?.order?.order_number ||
+          item?.earningsBreakdown?.orderNumber;
+        if (oid && num && !orderNumberByOrderId[String(oid)]) {
+          orderNumberByOrderId[String(oid)] = num;
+        }
+      },
+    );
+    const resolveOrderNumber = (row = {}) =>
+      row.orderNumber ||
+      row.order_number ||
+      row.order?.orderNumber ||
+      row.order?.order_number ||
+      row.earningsBreakdown?.orderNumber ||
+      orderNumberByOrderId[String(row.orderId || row.order_id)] ||
+      null;
     const promotions = promotionRows.map((row) => ({
       ...row,
       adjustmentType: "promotions",
@@ -196,10 +228,13 @@ export default function FinanceAdjustments() {
         nextStep:
           "This recovery is complete. Check COD collections for any amount still owed.",
       }));
-    return [...refunds, ...promotions, ...cod, ...recoveries, ...holds, ...other].filter(
-      (row) => !category || row.adjustmentType === category,
-    );
-  }, [category, codRows, payoutPayload.items, promotionPayload.items, wallet.items]);
+    return [...refunds, ...promotions, ...cod, ...recoveries, ...holds, ...other]
+      .map((row) => ({
+        ...row,
+        orderNumber: resolveOrderNumber(row),
+      }))
+      .filter((row) => !category || row.adjustmentType === category);
+  }, [category, codRows, commissionRows, payoutPayload.items, promotionPayload.items, wallet.items]);
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();
     return rows.filter((row) => {

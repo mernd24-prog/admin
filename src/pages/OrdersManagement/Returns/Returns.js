@@ -68,7 +68,6 @@ import {
   OrderLink,
   PageHeader,
   StatusBadge,
-  UserLink,
   CustomerIdentity,
 } from "../../../components/Shared";
 import {
@@ -1546,16 +1545,16 @@ const Returns = () => {
         key: "buyerId",
         label: "Customer",
         sortable: true,
-        render: (value, row) => {
+        render: (_, row) => {
           const name = buyerName(row);
           const email =
             row.buyerEmail || row.buyer?.email || row.buyerSnapshot?.email;
           return (
             <CustomerIdentity
               row={row}
-              userId={value}
               name={name}
               loginName={email}
+              link={false}
             />
           );
         },
