@@ -81,6 +81,7 @@ const DEAL_SOURCES = [
 ];
 
 const DEAL_BADGES = [
+  "Today's Deal",
   "Flash Sale",
   "Hot Deal",
   "Limited Offer",
@@ -208,7 +209,7 @@ const initialForm = {
   endAt: "",
   dealType: "fixed_price",
   dealSource: "admin_direct",
-  dealBadge: "Today's Deal",
+  dealBadge: "",
   priority: "100",
   reason: "",
   message: "",
@@ -671,7 +672,7 @@ const DealManagement = () => {
         endAt: deal.endAt ? moment(deal.endAt).format("YYYY-MM-DDTHH:mm") : "",
         dealType: deal.dealType || "fixed_price",
         dealSource: metadata.dealSource || "admin_direct",
-        dealBadge: metadata.dealBadge || "Today's Deal",
+        dealBadge: metadata.dealBadge || "",
         priority: String(metadata.priority ?? "100"),
         reason: metadata.sellerReason || "",
         message: metadata.sellerMessage || "",
@@ -776,27 +777,58 @@ const DealManagement = () => {
   };
 
   const validateForm = () => {
-    if (isAdminPanel() && !form.sellerId) return "Select seller.";
-    if (!form.productId) return "Select an existing product.";
-    if (!form.title.trim()) return "Enter deal title.";
-    if (!form.variantId && !form.variantSku) return "Select a product variant.";
+    if (isAdminPanel() && !form.sellerId)
+      return { field: "sellerId", message: "Select seller." };
+    if (!form.productId)
+      return { field: "productId", message: "Select an existing product." };
+    if (!form.title.trim())
+      return { field: "title", message: "Enter deal title." };
+    if (!form.variantId && !form.variantSku)
+      return { field: "variantId", message: "Select a product variant." };
     if (num(form.allocatedQuantity) < 0)
-      return "Deal quantity cannot be negative.";
+      return {
+        field: "allocatedQuantity",
+        message: "Deal quantity cannot be negative.",
+      };
     if (
       selectedProduct?.stock != null &&
       selectedProduct.stock !== "" &&
       num(form.allocatedQuantity) > num(selectedProduct?.stock)
     ) {
-      return "Deal quantity cannot exceed available stock.";
+      return {
+        field: "allocatedQuantity",
+        message: "Deal quantity cannot exceed available stock.",
+      };
     }
-    if (!form.startAt || !form.endAt) return "Select deal start and end.";
+    if (!form.startAt)
+      return { field: "startAt", message: "Select deal start." };
+    if (!form.endAt)
+      return { field: "endAt", message: "Select deal end." };
+    if (
+      !editingDeal &&
+      new Date(form.startAt).getTime() < Math.floor(Date.now() / 60000) * 60000
+    ) {
+      return {
+        field: "startAt",
+        message: "Deal start cannot be in the past.",
+      };
+    }
     if (new Date(form.endAt).getTime() <= new Date(form.startAt).getTime()) {
-      return "Deal end must be after start.";
+      return { field: "endAt", message: "Deal end must be after start." };
+    }
+    if (
+      !editingDeal &&
+      new Date(form.endAt).getTime() < Math.floor(Date.now() / 60000) * 60000
+    ) {
+      return { field: "endAt", message: "Deal end cannot be in the past." };
     }
     if (form.mode === "seller_request" && !form.reason.trim()) {
-      return "Reason is required for seller deal request.";
+      return {
+        field: "reason",
+        message: "Reason is required for seller deal request.",
+      };
     }
-    return "";
+    return null;
   };
 
   const buildDealPayload = () => ({
@@ -846,15 +878,29 @@ const DealManagement = () => {
         maxQuantityPerOrder: true,
         startAt: true,
         endAt: true,
+        dealBadge: true,
         reason: true,
       },
       false,
     );
+
+    const exceedsAvailableStock =
+      selectedProduct?.stock != null &&
+      selectedProduct.stock !== "" &&
+      num(form.allocatedQuantity) > num(selectedProduct.stock);
+    if (exceedsAvailableStock) {
+      formik.setFieldError(
+        "allocatedQuantity",
+        "Deal quantity cannot exceed available stock.",
+      );
+    }
+
     if (Object.keys(validationErrors).length) return;
 
     const message = validateForm();
     if (message) {
-      toast.error(message);
+      formik.setFieldTouched(message.field, true, false);
+      formik.setFieldError(message.field, message.message);
       return;
     }
 
@@ -1544,6 +1590,9 @@ const DealManagement = () => {
                     type="datetime-local"
                     label="Deal start"
                     required
+                    min={
+                      editingDeal ? undefined : moment().format("YYYY-MM-DDTHH:mm")
+                    }
                     value={form.startAt}
                     onChange={formik.handleChange}
                     onBlur={formik.handleBlur}
@@ -1554,6 +1603,14 @@ const DealManagement = () => {
                     type="datetime-local"
                     label="Deal end"
                     required
+                    min={
+                      editingDeal
+                        ? form.startAt || undefined
+                        : moment.max(
+                            moment(),
+                            form.startAt ? moment(form.startAt) : moment(),
+                          ).format("YYYY-MM-DDTHH:mm")
+                    }
                     value={form.endAt}
                     onChange={formik.handleChange}
                     onBlur={formik.handleBlur}
@@ -1590,6 +1647,7 @@ const DealManagement = () => {
               <FilterSelect
                 label="Deal Badge"
                 name="dealBadge"
+                required
                 options={DEAL_BADGES.map((badge) => ({
                   label: badge,
                   value: badge,
@@ -1605,6 +1663,7 @@ const DealManagement = () => {
                 }
                 placeholder="Select deal badge"
                 isClearable={false}
+                error={formik.touched.dealBadge ? formik.errors.dealBadge : ""}
               />
 
               <Input

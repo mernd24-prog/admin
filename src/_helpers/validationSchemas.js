@@ -1639,7 +1639,7 @@ export const dealProductValidationSchema = Yup.object({
         return new Date(endAt).getTime() > new Date(startAt).getTime();
       },
     ),
-  dealBadge: Yup.string().notRequired(),
+  dealBadge: Yup.string().required("Please select a deal badge"),
   priority: Yup.number()
     .transform((value, originalValue) =>
       originalValue === "" ? undefined : value,

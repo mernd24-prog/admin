@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { MdWarning, MdError, MdInfo, MdCheckCircle } from "react-icons/md";
 import { RxCross2 } from "react-icons/rx";
 
@@ -94,7 +95,7 @@ const ConfirmModal = ({
 
   const btnClass = BTN_VARIANTS[variant] || BTN_VARIANTS.primary;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[11000] flex items-center justify-center px-4">
       <div
         className="absolute inset-0 bg-[rgba(31,27,95,0.38)] backdrop-blur-[3px]"
@@ -241,7 +242,8 @@ const ConfirmModal = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 

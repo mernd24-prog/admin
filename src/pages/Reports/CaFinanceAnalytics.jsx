@@ -612,7 +612,7 @@ export default function CaFinanceAnalytics() {
             placeholder: filters.sellerId
               ? "All organizations"
               : "Select seller first",
-            isDisabled: !filters.sellerId,
+            disabled: !filters.sellerId,
           },
         ]
       : []),
