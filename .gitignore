@@ -80,3 +80,6 @@ elasticsearch/data/
 # Misc
 # ========================
 *.local
+
+# Generated self-hosted OCR assets
+/public/ocr/

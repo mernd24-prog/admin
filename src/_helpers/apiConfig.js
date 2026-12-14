@@ -9,6 +9,7 @@ export const apiRequest = async (
   data,
   contentType = "json",
   tokenOverride = null,
+  requestOptions = {},
 ) => {
   const lowerMethod = String(method || "GET").toLowerCase();
   const isMultipart = contentType !== "json";
@@ -18,6 +19,7 @@ export const apiRequest = async (
       ? axiosPublic
       : axiosPrivate;
   const config = {
+    signal: requestOptions.signal,
     method,
     url: endpoint,
     headers: {

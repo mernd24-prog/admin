@@ -264,7 +264,15 @@ export const fetchAuthStatus = createAsyncThunk(
     } catch (error) {
       return rejectWithValue(normalizeError(error, "Unable to fetch auth status"));
     }
-  }
+  },
+  {
+    // React StrictMode and remounts can otherwise issue the same status
+    // request twice. Explicit refreshes after a KYC action pass force=true.
+    condition: (payload = {}, { getState }) => {
+      if (payload.force === true) return true;
+      return getState()?.seller?.statusRequestPending !== true;
+    },
+  },
 );
 
 export const fetchSellerOnboardingStatus = createAsyncThunk(
@@ -317,6 +325,7 @@ const sellerSlice = createSlice({
     kycSubmitted: false,
     profileSubmitted: false,
     statusData: null,
+    statusRequestPending: false,
     onboardingStatusData: null,
     approvalModalSeen: localStorage.getItem("sellerApprovalModalSeen") === "true",
   },
@@ -427,10 +436,12 @@ const sellerSlice = createSlice({
       })
       .addCase(fetchAuthStatus.pending, (state) => {
         state.loading = true;
+        state.statusRequestPending = true;
         state.error = null;
       })
       .addCase(fetchAuthStatus.fulfilled, (state, action) => {
         state.loading = false;
+        state.statusRequestPending = false;
         if (!action.payload) return;
         state.flowState = action.payload;
         state.kycSubmitted = !!action.payload?.checklist?.kycSubmitted;
@@ -449,6 +460,7 @@ const sellerSlice = createSlice({
       })
       .addCase(fetchAuthStatus.rejected, (state, action) => {
         state.loading = false;
+        state.statusRequestPending = false;
         state.error = action.payload?.message || action.payload || action.error.message;
       })
       .addCase(fetchSellerOnboardingStatus.fulfilled, (state, action) => {

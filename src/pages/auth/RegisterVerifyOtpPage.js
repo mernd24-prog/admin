@@ -23,12 +23,23 @@ const RegisterVerifyOtpPage = () => {
     }
   }, [auth.formFields.registerEmail, navigate]);
 
+  const deliveryMode = auth.formFields.registerOtpDeliveryMode || "";
+  const showPhone = /sms|whatsapp/.test(deliveryMode);
+  const showEmail = /email/.test(deliveryMode);
+  const destination = showPhone && showEmail
+    ? "mobile number and email address"
+    : showPhone
+      ? "mobile number"
+      : showEmail
+        ? "email address"
+        : "contact details";
+
   return (
     <div className="relative overflow-hidden">
       <Loader loading={auth.isBusy} />
       <FormLayout
         title="Verify Your Account"
-        subTitle="We've sent a verification code to your registered mobile number. Please enter the code below to confirm your identity and continue the verification process."
+        subTitle={`We've sent a verification code to your registered ${destination}. Please enter the code below to confirm your identity and continue the verification process.`}
         subTitleClassName=" text-center font-inter !text-[19px] font-normal !leading-[35px] tracking-[0%] text-[#484555]"
         onSubmit={auth.handleRegisterOtpSubmit}
         showLogo={false}
@@ -49,7 +60,9 @@ const RegisterVerifyOtpPage = () => {
           resendCooldown={auth.resendCooldown}
           resendOtpLabel={auth.resendOtpLabel}
           onResendOtp={auth.handleResendOtp}
+          deliveryMode={deliveryMode}
           phone={auth.formFields.phone}
+          email={auth.formFields.registerEmail}
         />
       </FormLayout>
     </div>

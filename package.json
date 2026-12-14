@@ -16,6 +16,7 @@
     "moment": "^2.30.1",
     "moment-timezone": "^0.6.0",
     "multiselect-react-dropdown": "^2.0.25",
+    "pdfjs-dist": "^4.10.38",
     "react": "^18.2.0",
     "react-barcode": "^1.6.1",
     "react-confirm-alert": "^3.0.6",
@@ -39,6 +40,7 @@
     "socket.io-client": "^4.8.1",
     "sonner": "^2.0.3",
     "tailwind-merge": "^3.6.0",
+    "tesseract.js": "^7.0.0",
     "uninstall": "^0.0.0",
     "web-vitals": "^2.1.4",
     "xlsx": "^0.18.5",
@@ -46,21 +48,23 @@
     "xlsx-style": "^0.8.13",
     "yup": "^1.6.1"
   },
- "scripts": {
-  "start": "react-scripts start",
-  "start:admin": "PORT=3001 REACT_APP_PANEL_MODE=ADMIN react-scripts start",
-  "start:seller": "PORT=3000 REACT_APP_PANEL_MODE=SELLER react-scripts start",
-
-  "tunnel:admin": "ngrok http 3001",
-  "tunnel:seller": "ngrok http 3000",
-
-  "build": "react-scripts build",
-  "check:rbac": "node scripts/audit-rbac-routes.cjs",
-  "check:access": "node scripts/audit-admin-access.cjs",
-  "sync:rbac": "node scripts/audit-rbac-routes.cjs --write",
-  "test": "react-scripts test",
-  "eject": "react-scripts eject"
-},
+  "scripts": {
+    "start": "react-scripts start",
+    "start:admin": "PORT=3001 REACT_APP_PANEL_MODE=ADMIN react-scripts start",
+    "start:seller": "PORT=3000 REACT_APP_PANEL_MODE=SELLER react-scripts start",
+    "tunnel:admin": "ngrok http 3001",
+    "tunnel:seller": "ngrok http 3000",
+    "build": "react-scripts build",
+    "check:rbac": "node scripts/audit-rbac-routes.cjs",
+    "check:access": "node scripts/audit-admin-access.cjs",
+    "sync:rbac": "node scripts/audit-rbac-routes.cjs --write",
+    "test": "react-scripts test",
+    "eject": "react-scripts eject",
+    "prestart": "node scripts/prepare-ocr-assets.cjs",
+    "prestart:admin": "node scripts/prepare-ocr-assets.cjs",
+    "prestart:seller": "node scripts/prepare-ocr-assets.cjs",
+    "prebuild": "node scripts/prepare-ocr-assets.cjs"
+  },
   "eslintConfig": {
     "extends": [
       "react-app",
@@ -83,6 +87,7 @@
     "@babel/core": "^7.24.5",
     "@babel/eslint-parser": "^7.24.5",
     "@babel/plugin-proposal-optional-chaining": "^7.21.0",
+    "@tesseract.js-data/eng": "^1.0.0",
     "babel-eslint": "^10.1.0",
     "ngrok": "^5.0.0-beta.2",
     "tailwindcss": "^3.4.1"
