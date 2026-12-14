@@ -2642,14 +2642,13 @@ export default function BasicDetailsTab({
                         ].find(
                           (option) =>
                             option.value ===
-                            (formData.warranty?.returnPolicy?.resolution ||
-                              "refund_or_replacement"),
+                            formData.warranty?.returnPolicy?.resolution,
                         ) || null
                       }
                       onChange={(option) =>
                         handleNestedChange(
                           "warranty.returnPolicy.resolution",
-                          option?.value || "refund_or_replacement",
+                          option?.value || "",
                         )
                       }
                       onBlur={() =>
