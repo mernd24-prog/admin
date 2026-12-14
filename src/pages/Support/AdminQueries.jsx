@@ -9,6 +9,7 @@ import {
   FilterBar,
   FormSection,
   PageHeader,
+  SellerLink,
   StatusBadge,
   UserLink,
 } from "../../components/Shared";
@@ -23,7 +24,6 @@ import {
   messagePreviewText,
 } from "./supportUtils";
 
-import { isSellerPanel } from "../../_helpers/panelConfig";
 import { ACTIONS } from "../../_helpers/usePermission";
 import FilterSelect from "../../components/Atoms/FilterSelect/FilterSelect";
 import { QueryDetailsSkeleton } from "../../components/Loader/SkeletonLoader";
@@ -142,8 +142,6 @@ const AdminQueries = () => {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
-
-  const isSeller = isSellerPanel();
 
   const fetchQueries = useCallback(async () => {
     try {
@@ -396,12 +394,27 @@ const AdminQueries = () => {
         label: "User Name",
         render: (value, row) => (
           <div>
-            {isSeller ? (
-              <span className="font-medium text-[var(--admin-ink)]">
-                {value || "N/A"}
-              </span>
+            {row.userType === "seller" ? (
+              <SellerLink
+                sellerId={
+                  row.sellerId ||
+                  row.seller?._id ||
+                  row.seller?.id ||
+                  row.userId ||
+                  row.user?._id
+                }
+                sellerName={value || "N/A"}
+              />
             ) : (
-              <UserLink userId={row.userId} userName={value} />
+              <UserLink
+                userId={
+                  row.userId ||
+                  row.customerId ||
+                  row.user?._id ||
+                  row.user?.id
+                }
+                userName={value || "N/A"}
+              />
             )}
 
             {row.userEmail ? (
@@ -451,7 +464,7 @@ const AdminQueries = () => {
         render: (value) => formatDateTime(value),
       },
     ],
-    [isSeller],
+    [],
   );
 
   return (
