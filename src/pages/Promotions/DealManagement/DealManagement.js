@@ -317,15 +317,16 @@ const normalizeProduct = (product = {}) => {
   };
 };
 
-const getRowSellerName = (row = {}) =>
-  row.sellerName ||
-  row.sellerDisplayName ||
-  row.seller?.displayName ||
-  row.seller?.businessName ||
-  row.seller?.full_name ||
-  row.seller?.name ||
-  row.seller?.email ||
-  "";
+const readableSellerName = (...values) => values.find(value =>
+  typeof value === "string" && value.trim() &&
+  !/^[a-f0-9]{24}$/i.test(value.trim()) &&
+  !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value.trim()),
+) || "";
+const getRowSellerName = (row = {}) => readableSellerName(
+  row.seller?.storeDisplayName, row.seller?.displayName,
+  row.sellerName, row.sellerDisplayName, row.seller?.businessName,
+  row.seller?.full_name, row.seller?.name, row.seller?.email,
+);
 
 const sellerLookupFromOption = (option = {}) => ({
   label: option.label || option.name || option.email || option.value || "",
@@ -1059,10 +1060,10 @@ const DealManagement = () => {
       render: (value, row) => {
         const seller = sellerLookup[String(value || "")] || {};
         const sellerName =
-          getRowSellerName(row) || seller.label || value || "—";
+          getRowSellerName(row) || readableSellerName(seller.label, seller.email) || "Seller name unavailable";
         return (
           <div className="max-w-[180px]">
-            <p className="truncate text-sm font-medium text-gray-800">
+            <p className="truncate text-sm font-medium text-gray-800" title={sellerName}>
               {sellerName}
             </p>
             {seller.email && seller.email !== sellerName && (
@@ -1563,6 +1564,11 @@ const DealManagement = () => {
                   Select dates and times in your local timezone (
                   {Intl.DateTimeFormat().resolvedOptions().timeZone}). Approved
                   deals start at the selected time.
+                </p>
+                <p className="mt-1 text-xs text-gray-500">
+                  A product can have only one active or scheduled deal during
+                  the same period, including across variants. Paused deals keep
+                  their time slot. Choose non-overlapping dates for another deal.
                 </p>
 
                 {(formik.touched.startAt || formik.touched.endAt) &&

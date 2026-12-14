@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { useListPage } from "../../hooks/useListPage";
 import { useDispatch, useSelector } from "react-redux";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link as RouterLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import DataTable from "../../components/Shared/DataTable";
 import CopyButton from "../../components/Atoms/CopyButton/CopyButton";
@@ -520,13 +520,30 @@ const ReferralPartnerDetails = () => {
       },
       { label: "Primary code", value: influencer.primaryCode?.code || "-" },
       { label: "Hierarchy level", value: `Level ${influencer.level || 1}` },
+      ...(influencer.influencerType === "child" ? [{
+        label: "Growth Partner",
+        value: (() => {
+          const parentId = influencer.growthPartner?.id || influencer.parentInfluencerId;
+          const parent = findInfluencer(influencers, parentId);
+          const name = influencer.growthPartner?.name || (parent ? fullName(parent) : parentId ? "Name unavailable" : "Not assigned");
+          return parentId ? (
+            <RouterLink
+              to={`/app/referral-commerce/influencers/view/${encodeURIComponent(parentId)}`}
+              className="font-medium text-indigo-700 hover:underline focus-visible:underline"
+              aria-label={`View Growth Partner: ${name}`}
+            >
+              {name}
+            </RouterLink>
+          ) : name;
+        })(),
+      }] : []),
       {
         label: "Available coins",
         value: formatCoins(influencer.wallet?.availableBalance),
       },
       { label: "Created", value: formatDate(influencer.createdAt) },
     ];
-  }, [influencer]);
+  }, [influencer, influencers]);
 
   const verificationData = useMemo(
     () => getVerificationData(influencer || {}),
@@ -1118,8 +1135,8 @@ const ReferralPartnerDetails = () => {
       <div className="mt-4">
         {activeTab === "overview" && (
           <ContentPanel
-            title="Product Overview"
-            description="View the product details and key information."
+            title="Partner Overview"
+            description="View the partner's profile and referral hierarchy."
             bodyClassName="p-5"
           >
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

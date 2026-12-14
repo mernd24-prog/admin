@@ -1002,8 +1002,8 @@ export default function Dashboard() {
       render: (_, __, index) => `${index + 1}.`,
     },
     {
-      key: "orderId",
-      label: "Order ID",
+      key: "orderNumber",
+      label: "Order No.",
       render: (_, order) => {
         const orderId =
           order?._id ||
@@ -1016,7 +1016,7 @@ export default function Dashboard() {
           order?.orderNumber ||
           order?.order_number ||
           order?.order_no ||
-          String(orderId || "-").slice(0, 10);
+          "Number unavailable";
 
         return (
           <OrderLink

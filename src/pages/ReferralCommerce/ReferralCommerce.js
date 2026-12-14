@@ -16,7 +16,7 @@ import React, {
 import { createPortal } from "react-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { useFormik } from "formik";
-import { useParams, useNavigate } from "react-router-dom";
+import { Link as RouterLink, useParams, useNavigate } from "react-router-dom";
 import {
   BadgeIndianRupee,
   Check,
@@ -2531,6 +2531,22 @@ const ReferralCommerce = () => {
       </div>
     ),
     type: <span>{partnerTypeLabel(item.influencerType)}</span>,
+    growthPartner: (() => {
+      if (item.influencerType !== "child") return "—";
+      const parentId = item.growthPartner?.id || item.parentInfluencerId;
+      const parent = influencers.find((entry) => String(getId(entry)) === String(parentId));
+      const name = item.growthPartner?.name || (parent ? fullName(parent) : parentId ? "Name unavailable" : "Not assigned");
+      return parentId ? (
+        <RouterLink
+          to={`/app/referral-commerce/influencers/view/${encodeURIComponent(parentId)}`}
+          onClick={(event) => event.stopPropagation()}
+          className="font-medium text-indigo-700 hover:underline focus-visible:underline"
+          aria-label={`View Growth Partner: ${name}`}
+        >
+          {name}
+        </RouterLink>
+      ) : name;
+    })(),
     code: item.primaryCode?.code ? (
       <span className="font-mono text-sm font-semibold text-indigo-700">
         {item.primaryCode.code}
@@ -4202,6 +4218,7 @@ const ReferralCommerce = () => {
           columns={[
             { key: "influencer", label: "Referral Partner" },
             { key: "type", label: "Type" },
+            { key: "growthPartner", label: "Growth Partner" },
             { key: "code", label: "Referral Code" },
             { key: "hierarchy", label: "Hierarchy" },
             { key: "wallet", label: "Available Coins" },
