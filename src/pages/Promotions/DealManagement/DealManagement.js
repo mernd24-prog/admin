@@ -1095,6 +1095,10 @@ const DealManagement = () => {
             <strong>{num(row.soldQuantity)}</strong>
           </p>
           <p>
+            Reserved :{"\u00a0"}
+            <strong>{num(row.reservedQuantity)}</strong>
+          </p>
+          <p>
             Remaining :{"\u00a0"}
             <strong>{remainingQty(row)}</strong>
           </p>

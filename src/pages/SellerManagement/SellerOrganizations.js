@@ -560,7 +560,7 @@ const OrganizationDetailModal = ({ open, organization, sellers = [], onClose }) 
                 <DetailField label="Account Number" value={organization.bankDetails?.accountNumber ? `•••• ${organization.bankDetails.accountNumber.slice(-4)}` : ""} mono />
                 <DetailField label="IFSC" value={organization.bankDetails?.ifscCode} mono />
                 <DetailField label="Branch" value={organization.bankDetails?.branchName} />
-                <DetailField label="Provider verification" value={labelize(organization.metadata?.bankVerification?.status || "not_submitted")} />
+                <DetailField label="Bank review status" value={labelize(organization.metadata?.bankVerification?.status || "not_submitted")} />
                 <DetailField label="Bank beneficiary" value={organization.metadata?.bankVerification?.beneficiaryName} />
                 <DetailField label="Verification message" value={organization.metadata?.bankVerification?.message} />
               </div>
@@ -1179,24 +1179,18 @@ const SellerOrganizations = () => {
 
   const [bankReviewOrganization, setBankReviewOrganization] = useState(null);
   const approveBank = (organization) => setBankReviewOrganization(organization);
-  const submitBankReview = async (action, note, reference) => {
+  const submitBankReview = async (action, note) => {
     const organization = bankReviewOrganization;
-    if (action === "approve_checked") {
-      await apiRequest(
-        "PATCH",
-        ENDPOINTS.sellerOrganizations.status(organization.sellerId, organization.id || organization.organizationId),
-        { bankVerificationStatus: "verified", notes: note },
-      );
-      toast.success("Bank details approved");
-      await loadOrganizations();
-      return;
+    // Live provider sync/recovery is disabled in this admin onboarding flow.
+    if (action !== "manual_approve") {
+      throw new Error("Use manual bank proof approval for onboarding.");
     }
     await apiRequest("POST", `/sellers/${organization.sellerId}/bank/review`, {
-      organizationId: organization.id || organization.organizationId, action,
-      ...(note ? { note } : {}),
-      ...(reference ? { [action === "recover_contact" ? "contactId" : action === "recover_fund_account" ? "fundAccountId" : "validationId"]: reference } : {}),
+      organizationId: organization.id || organization.organizationId,
+      action: "manual_approve",
+      note,
     });
-    toast.success("Bank verification updated");
+    toast.success("Bank proof approved manually");
     await loadOrganizations();
   };
 
@@ -1464,7 +1458,7 @@ const SellerOrganizations = () => {
 	                            icon={<MdAccountBalance size={18} />}
 	                            tone="green"
 	                            onClick={() => approveBank(organization)}
-                            disabled={submitting || (organization.bankVerificationStatus === "verified" && organization.metadata?.bankVerification?.status === "verified" && organization.metadata?.bankVerification?.mode === "live")}
+                            disabled={submitting || (organization.bankVerificationStatus === "verified" && organization.metadata?.bankVerification?.status === "verified")}
 	                          />
 	                          <IconButton
 	                            title="Approve Go Live"
@@ -1498,20 +1492,14 @@ const SellerOrganizations = () => {
         </div>
       </section>
 
+      {/* Live provider verification actions are disabled; onboarding uses manual review. */}
       <VerificationDecisionModal isOpen={Boolean(bankReviewOrganization)} onClose={() => setBankReviewOrganization(null)}
-        title="Review bank verification" decisionLabel="Action" defaultDecision="sync"
-        description="Recover existing provider records after a lost response. Recovery checks the saved organization and bank destination; it does not create another validation or send a payout. After recovery, the seller can retry verification."
-        options={[{ value: "sync", label: "Sync provider verification" }, { value: "approve_checked", label: "Approve checked bank details" }, { value: "manual_approve", label: "Approve uploaded bank proof after review" }, { value: "approve_name_mismatch", label: "Approve beneficiary name mismatch after ownership review" },
-          { value: "recover_contact", label: "Recover interrupted contact creation" },
-          { value: "recover_fund_account", label: "Recover interrupted fund account creation" },
-          { value: "reset_attempts", label: "Allow retry after confirmed failure" }]}
-        rejectionValue="approve_name_mismatch" rejectionValues={["approve_checked", "manual_approve", "recover_contact", "recover_fund_account", "reset_attempts"]}
-        rejectionLabel="Review / reconciliation note (at least 10 characters)"
-        referenceLabel="Provider validation ID (optional, for a lost response)" referencePlaceholder="fav_..."
-        referenceOptions={{ recover_contact: { label: "Existing provider contact ID", placeholder: "cont_...", required: true },
-          recover_fund_account: { label: "Existing provider fund account ID", placeholder: "fa_...", required: true },
-          reset_attempts: { label: "" }, approve_checked: { label: "" }, manual_approve: { label: "" }, approve_name_mismatch: { label: "" } }}
-        onSubmit={submitBankReview} submitText="Update verification" />
+        title="Review bank proof" decisionLabel="Action" defaultDecision="manual_approve"
+        description="Review the uploaded bank proof and confirm that the account belongs to this seller before approving."
+        options={[{ value: "manual_approve", label: "Approve uploaded bank proof after review" }]}
+        rejectionValue="manual_approve" rejectionValues={["manual_approve"]}
+        rejectionLabel="Bank ownership review note (at least 10 characters)"
+        onSubmit={submitBankReview} submitText="Approve bank proof" />
       <OrganizationModal
         open={modal.open}
         mode={modal.mode}

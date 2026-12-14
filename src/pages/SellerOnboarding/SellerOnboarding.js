@@ -28,7 +28,7 @@ import {
   updateSellerOnboardingProfile,
   verifySellerAadhaarOtp,
   verifySellerPan,
-  verifySellerBank,
+  submitSellerBankForManualReview,
   fetchSellerBankVerification,
 } from "../../Redux/seller-slice";
 import { getSellerStatusRoute } from "../../components/Seller/sellerVerificationStatus";
@@ -1367,6 +1367,10 @@ const SellerOnboarding = () => {
   const bankVerified =
     bankVerification.status === "verified" &&
     bankVerification.signature === bankSignature;
+  const bankReadyForSubmission = bankVerification.signature === bankSignature &&
+    (bankVerification.status === "verified" ||
+      (bankVerification.mode === "manual" && bankVerification.status === "review_required" &&
+        bankVerification.stage === "manual_submitted"));
 
   useEffect(() => {
     if (step !== 3) return;
@@ -2232,7 +2236,8 @@ const SellerOnboarding = () => {
       flowState?.sellerProfile?.bankVerificationStatus === "rejected";
     const bankLinked =
       !bankRejected &&
-      (flowState?.bankVerificationStatus === "verified" ||
+      (flowState?.checklist?.bankLinked === true ||
+        flowState?.bankVerificationStatus === "verified" ||
         flowState?.sellerProfile?.bankVerificationStatus === "verified");
     const kycSubmitted =
       !requiresKycRefresh &&
@@ -3864,27 +3869,30 @@ const SellerOnboarding = () => {
       if (organizationIdParam) await saveOrganizationFromOnboarding();
       const signature = bankSignatureRef.current;
       const response = await dispatch(
-        bankVerified
+        bankReadyForSubmission
           ? fetchSellerBankVerification({
               ...(bankOrganizationId
                 ? { organizationId: bankOrganizationId }
                 : {}),
               bankDetails: bankForm,
             })
-          : verifySellerBank({
+          : submitSellerBankForManualReview({
               ...(bankOrganizationId
                 ? { organizationId: bankOrganizationId }
                 : {}),
-              accountNumberConfirmation,
             }),
       ).unwrap();
       const verification = response?.data?.data || response?.data || response;
       if (signature !== bankSignatureRef.current) return;
       setBankVerification({ ...verification, signature });
-      if (verification.status !== "verified") {
+      const readyForReview = verification.status === "verified" ||
+        (verification.mode === "manual" && verification.status === "review_required" &&
+          verification.stage === "manual_submitted");
+      if (!readyForReview) {
         toast.info(verification.message || "Bank verification is pending");
         return;
       }
+      if (verification.status !== "verified") toast.info(verification.message);
       await dispatch(fetchAuthStatus({ token: onboardingToken })).unwrap();
       setStep(4);
     } catch (error) {
@@ -3919,8 +3927,11 @@ const SellerOnboarding = () => {
       bankStatusResponse?.data?.data ||
       bankStatusResponse?.data ||
       bankStatusResponse;
-    if (bankStatus?.status !== "verified") {
-      toast.error("Verify your bank account before submitting onboarding");
+    const bankCanSubmit = bankStatus?.status === "verified" ||
+      (bankStatus?.mode === "manual" && bankStatus.status === "review_required" &&
+        bankStatus.stage === "manual_submitted");
+    if (!bankCanSubmit) {
+      toast.error("Submit your bank proof for admin review before submitting onboarding");
       setStep(3);
       return;
     }
@@ -5129,8 +5140,8 @@ const SellerOnboarding = () => {
                   <p className="mt-1 text-sm">
                     {bankVerification.signature === bankSignature
                       ? bankVerification.message ||
-                        "Verify this bank account before continuing."
-                      : "Verify these bank details before continuing."}
+                        "Upload bank proof and submit it for admin review to continue."
+                      : "Your bank details and proof will be reviewed by an admin."}
                   </p>
                   {bankVerification.signature === bankSignature &&
                     bankVerification.beneficiaryName && (
@@ -5328,23 +5339,15 @@ const SellerOnboarding = () => {
                   Back
                 </button>
                 <button
-                  disabled={
-                    isOnboardingLoading ||
-                    bankChecking ||
-                    (!bankVerified &&
-                      bankVerification.signature === bankSignature &&
-                      ["pending", "review_required"].includes(
-                        bankVerification.status,
-                      ))
-                  }
+                  disabled={isOnboardingLoading || bankChecking}
                   className={PRIMARY_BUTTON_CLASS}
                   type="submit"
                 >
                   {isOnboardingLoading
                     ? "Saving..."
-                    : bankVerified || bankVerification.mode === "static"
+                    : bankReadyForSubmission
                       ? "Continue"
-                      : "Verify bank account and continue"}
+                      : "Submit bank proof for admin review and continue"}
                 </button>
               </OnboardingActions>
             </form>

@@ -103,6 +103,16 @@ export const verifySellerBank = createAsyncThunk(
   }
 );
 
+export const submitSellerBankForManualReview = createAsyncThunk(
+  "seller/submitSellerBankForManualReview",
+  async (payload = {}, { rejectWithValue, getState }) => {
+    try {
+      const token = getState()?.seller?.onboardingToken || localStorage.getItem(ONBOARDING_TOKEN_KEY) || localStorage.getItem("accessToken");
+      return await apiRequest("POST", ENDPOINTS.sellers.bankManualSubmit, payload, "json", token);
+    } catch (error) { return rejectWithValue(normalizeError(error, "Unable to submit bank proof for review")); }
+  }
+);
+
 export const fetchSellerBankVerification = createAsyncThunk(
   "seller/fetchSellerBankVerification",
   async (payload = {}, { rejectWithValue, getState }) => {
