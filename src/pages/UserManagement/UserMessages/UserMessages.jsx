@@ -616,10 +616,10 @@ const UserMessages = () => {
                 action={ACTIONS.CREATE}
                 hide
               >
-                <button type="button" onClick={() => setModalOpen(true)}>
+                {/* <button type="button" onClick={() => setModalOpen(true)}>
                   <MdSend aria-hidden="true" size={16} />
                   Send Notification
-                </button>
+                </button> */}
               </PermissionGuard>
             )}
           </div>

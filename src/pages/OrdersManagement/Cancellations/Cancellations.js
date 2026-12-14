@@ -1329,7 +1329,6 @@ const Cancellations = () => {
         }}
         onSubmit={handleApproveRequest}
         title="Approve Cancellation"
-        width="650px"
         isButtonView={true}
         submitButtonText="Approve Cancellation"
         closeButtonText="Cancel"
@@ -1480,7 +1479,6 @@ const Cancellations = () => {
         }}
         onSubmit={handleRejectRequest}
         title="Reject Cancellation"
-        width="550px"
         isButtonView
         submitButtonText="Reject Cancellation"
         closeButtonText="Cancel"
