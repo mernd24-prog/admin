@@ -543,10 +543,9 @@ const createColumns = (
             return (
               <CustomerIdentity
                 row={{ ...row, shippingAddress }}
-                userId={canOpenBuyerDetails ? buyerId : undefined}
                 name={name || email || "Customer details unavailable"}
                 loginName={email}
-                link={canOpenBuyerDetails}
+                link={false}
               />
             );
           },

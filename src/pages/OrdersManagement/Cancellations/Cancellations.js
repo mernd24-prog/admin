@@ -715,7 +715,7 @@ const Cancellations = () => {
             {money(v)}
             {!isSeller && fee !== null && (
               <div className="text-xs font-normal text-gray-500">
-                Includes {money(fee)} platform fee / GST
+                {`Includes ${money(fee)} platform fee / GST`}
               </div>
             )}
           </div>
