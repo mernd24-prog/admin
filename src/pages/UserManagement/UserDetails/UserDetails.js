@@ -966,8 +966,6 @@ const getOrgContextActions = (organization) => {
   const normalizedBankStatus = bankVerificationStatus || "not_submitted";
   const kycOk = normalizedKycStatus === "verified";
   const bankOk = normalizedBankStatus === "verified";
-  const bankEvidence = organization.metadata?.bankVerification;
-  const bankApproval = organization.metadata?.bankAdminApproval;
   const canRejectKyc = ![
     "not_submitted",
     "rejected",
@@ -991,17 +989,7 @@ const getOrgContextActions = (organization) => {
       cls: "green",
       payload: { kycStatus: "verified" },
     });
-    if (normalizedKycStatus !== "under_review") {
-      acts.push({
-        id: "kyc_review",
-        label: "Mark KYC Under Review",
-        cls: "yellow",
-        payload: {
-          kycStatus: "under_review",
-          approvalStatus: "pending_review",
-        },
-      });
-    }
+
   }
   if (canRejectKyc) {
     acts.push({
@@ -1013,17 +1001,17 @@ const getOrgContextActions = (organization) => {
     });
   }
 
-  const bankNeedsApproval = !bankOk ||
-    (bankEvidence?.id ? bankApproval?.verificationId !== bankEvidence.id : !approved);
-  if (canRejectBank && bankNeedsApproval) {
+  const bankNeedsApproval = !bankOk;
+  if (kycOk && normalizedBankStatus !== "not_submitted" && bankNeedsApproval) {
     acts.push({
       id: "bank_approve",
       label: "Approve Bank",
       cls: "green",
       payload: { bankVerificationStatus: "verified" },
+      needsReason: true,
     });
   }
-  if (canRejectBank) {
+  if (kycOk && canRejectBank) {
     acts.push({
       id: "bank_reject",
       label: "Reject Bank",
@@ -1041,7 +1029,7 @@ const getOrgContextActions = (organization) => {
       payload: { approvalStatus: "approved" },
     });
   }
-  if (approved && !live) {
+  if (kycOk && bankOk && approved && !live) {
     acts.push({
       id: "golive_approve",
       label: "Approve Go Live",
@@ -1059,27 +1047,16 @@ const getOrgContextActions = (organization) => {
     });
   }
 
-  if (blocked || rejected) {
-    acts.push({
-      id: "reopen",
-      label: "Reopen for Review",
-      cls: "yellow",
-      payload: { approvalStatus: "pending_review" },
-    });
-  } else {
-    acts.push({
-      id: "pending_review",
-      label: "Mark Under Review",
-      cls: "yellow",
-      payload: { approvalStatus: "pending_review" },
-    });
-    acts.push({
-      id: "org_reject",
-      label: "Reject Store",
-      cls: "red",
-      payload: { approvalStatus: "rejected" },
-      needsReason: true,
-    });
+  if (kycOk && bankOk && approved) {
+    acts.push({ id: "org_reject", label: "Reject Store", cls: "red",
+      payload: { approvalStatus: "rejected" }, needsReason: true });
+  } else if (kycOk && bankOk && !rejected && !blocked) {
+    acts.push({ id: "org_reject", label: "Reject Store", cls: "red",
+      payload: { approvalStatus: "rejected" }, needsReason: true });
+  }
+  if (blocked) {
+    acts.push({ id: "reopen", label: "Reopen for Review", cls: "yellow",
+      payload: { approvalStatus: "pending_review" } });
   }
   if (!blocked) {
     acts.push({
@@ -1530,7 +1507,20 @@ const UserDetails = () => {
   // ── Bank review ───────────────────────────────────────────────────────────
   const handleBankSubmit = async (decision, rejectionReason) => {
     try {
-      const res = await dispatch(
+      const organization = organizations.find((item) => item.isDefault) ||
+        (organizations.length === 1 ? organizations[0] : null);
+      if (decision === "verified" && !organization) {
+        throw new Error("Select an organization and approve its bank proof from Actions.");
+      }
+      if (decision === "verified" && String(rejectionReason || "").trim().length < 10) {
+        throw new Error("Add a bank ownership review note of at least 10 characters");
+      }
+      const res = decision === "verified" ? await apiRequest(
+        "POST", `/sellers/${id}/bank/review`, {
+          organizationId: organization.id || organization.organizationId,
+          action: "manual_approve", note: rejectionReason.trim(),
+        },
+      ) : await dispatch(
         updateSellerBankStatus({
           sellerId: id,
           bankVerificationStatus: decision,
@@ -1592,7 +1582,10 @@ const UserDetails = () => {
 
     let payload = { ...action.payload };
 
-    if (action.needsReason) {
+    if (action.id === "bank_approve") {
+      const note = String(rejectionReason || "").trim();
+      if (note.length < 10) throw new Error("Add a bank ownership review note of at least 10 characters");
+    } else if (action.needsReason) {
       const reason = String(rejectionReason || "").trim();
       if (!reason) {
         toast.error("Rejection reason is required");
@@ -1605,7 +1598,10 @@ const UserDetails = () => {
     setReviewingOrgId(organizationId);
     setReviewingAction(action);
     try {
-      const response = await apiRequest(
+      const response = action.id === "bank_approve" ? await apiRequest(
+        "POST", `/sellers/${id}/bank/review`,
+        { organizationId, action: "manual_approve", note: rejectionReason.trim() },
+      ) : await apiRequest(
         "PATCH",
         ENDPOINTS.sellers.organizationStatus(id, organizationId),
         payload,
@@ -1749,7 +1745,8 @@ const UserDetails = () => {
         options={bankOptions.options}
         defaultDecision={bankModal.defaultDecision}
         rejectionValue="rejected"
-        rejectionLabel="Bank Rejection Reason"
+        rejectionValues={["verified"]}
+        rejectionLabel="Bank review note / rejection reason"
         submitText="Update Bank"
       />
 
@@ -1768,7 +1765,9 @@ const UserDetails = () => {
         defaultDecision="rejected"
         rejectionValue="rejected"
         rejectionLabel={
-          orgDecisionModal.action?.id === "bank_reject"
+          orgDecisionModal.action?.id === "bank_approve"
+            ? "Bank ownership review note (at least 10 characters)"
+            : orgDecisionModal.action?.id === "bank_reject"
             ? "Bank Rejection Reason"
             : orgDecisionModal.action?.id === "kyc_reject"
               ? "KYC Rejection Reason"

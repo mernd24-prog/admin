@@ -653,7 +653,11 @@ const ReviewActionModal = ({
       tone: "red",
       requiresReason: false,
     },
-  }[action] || {};
+  }[action] || {
+    title: { kyc_reject: "Reject KYC", bank_reject: "Reject Bank", golive_revoke: "Revoke Go Live" }[action],
+    description: "This stops selling until the affected approval stages are reviewed again.",
+    label: "Reason", confirm: "Confirm decision", tone: "red", requiresReason: true,
+  };
   const confirmCls = config.tone === "red"
     ? "bg-[#d92d20] hover:bg-[#b42318]"
     : "bg-[#c47a00] hover:bg-[#a56300]";
@@ -1195,17 +1199,10 @@ const SellerOrganizations = () => {
   };
 
   const approveOrganization = (organization) => {
-    const staticBankCheck = organization.metadata?.bankVerification?.mode === "static";
-    applyStatus(
-      organization,
-      {
-        kycStatus: "verified",
-        approvalStatus: "approved",
-        ...(staticBankCheck ? {} : { goLiveStatus: "live" }),
-        notes: "Organization approved for selling from organization management",
-      },
-      staticBankCheck ? "Organization approved for dashboard access" : "Organization approved for selling",
-    );
+    applyStatus(organization, {
+      approvalStatus: "approved",
+      notes: "Store approved from organization management",
+    }, "Store approved; go-live requires separate approval");
   };
 
   const approveGoLive = (organization) => {
@@ -1226,12 +1223,15 @@ const SellerOrganizations = () => {
     }
     const { action, organization, reason } = reviewModal;
     const cleanReason = reason.trim();
-    if (["resubmit", "reject"].includes(action) && !cleanReason) {
+    if (action !== "block" && !cleanReason) {
       toast.error("Rejection reason is required");
       return;
     }
 
-    if (action === "resubmit") {
+    if (["kyc_reject", "bank_reject", "golive_revoke"].includes(action)) {
+      const field = { kyc_reject: "kycStatus", bank_reject: "bankVerificationStatus", golive_revoke: "goLiveStatus" }[action];
+      await applyStatus(organization, { [field]: "rejected", rejectionReason: cleanReason }, "Review decision saved");
+    } else if (action === "resubmit") {
       await applyStatus(
         organization,
         {
@@ -1247,7 +1247,6 @@ const SellerOrganizations = () => {
         organization,
         {
           approvalStatus: "rejected",
-          kycStatus: "rejected",
           rejectionReason: cleanReason,
         },
         "Organization rejected",
@@ -1438,44 +1437,20 @@ const SellerOrganizations = () => {
                       <IconButton title="Edit" icon={<MdEdit size={18} />} onClick={() => openEdit(organization)} disabled={submitting} />
 	                      {!isSellerRole && (
 	                        <>
-	                          <button
-	                            type="button"
-	                            className="rounded-md bg-[#208a3c] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#176b2e] disabled:cursor-not-allowed disabled:opacity-50"
-	                            onClick={() => approveOrganization(organization)}
-                            disabled={submitting || canOperate || organization.bankVerificationStatus !== "verified"}
-	                          >
-	                            Approve
-	                          </button>
-	                          <IconButton
-	                            title="Approve KYC"
-	                            icon={<MdVerifiedUser size={18} />}
-	                            tone="green"
-	                            onClick={() => approveKyc(organization)}
-	                            disabled={submitting || organization.kycStatus === "verified"}
-	                          />
-	                          <IconButton
-                            title="Review bank verification"
-	                            icon={<MdAccountBalance size={18} />}
-	                            tone="green"
-	                            onClick={() => approveBank(organization)}
-                            disabled={submitting || (organization.bankVerificationStatus === "verified" && organization.metadata?.bankVerification?.status === "verified")}
-	                          />
-	                          <IconButton
-	                            title="Approve Go Live"
-	                            icon={<MdRocketLaunch size={18} />}
-	                            tone="blue"
-	                            onClick={() => approveGoLive(organization)}
-	                            disabled={
-	                              submitting ||
-	                              organization.kycStatus !== "verified" ||
-	                              organization.bankVerificationStatus !== "verified" ||
-	                              !["approved", "active"].includes(organization.approvalStatus) ||
-	                              organization.goLiveStatus === "live"
-	                            }
-	                          />
-	                          <IconButton title="Request resubmission" icon={<MdRefresh size={18} />} tone="amber" onClick={() => openReviewAction("resubmit", organization)} disabled={submitting} />
-	                          <IconButton title="Reject" icon={<MdClose size={18} />} tone="red" onClick={() => openReviewAction("reject", organization)} disabled={submitting} />
-	                          <IconButton title="Block" icon={<MdBlock size={18} />} tone="red" onClick={() => openReviewAction("block", organization)} disabled={submitting} />
+                          {organization.kycStatus !== "verified" && <IconButton title="Approve KYC" icon={<MdVerifiedUser size={18} />} tone="green" onClick={() => approveKyc(organization)} disabled={submitting} />}
+                          {!["not_submitted", "rejected", "resubmit_required"].includes(organization.kycStatus || "not_submitted") && <IconButton title="Reject KYC" icon={<MdClose size={18} />} tone="red" onClick={() => openReviewAction("kyc_reject", organization)} disabled={submitting} />}
+                          {organization.kycStatus === "verified" && <>
+                            {organization.bankVerificationStatus !== "verified" && organization.bankVerificationStatus !== "not_submitted" && <IconButton title="Approve Bank" icon={<MdAccountBalance size={18} />} tone="green" onClick={() => approveBank(organization)} disabled={submitting} />}
+                            {!["not_submitted", "rejected", "resubmit_required"].includes(organization.bankVerificationStatus || "not_submitted") && <IconButton title="Reject Bank" icon={<MdClose size={18} />} tone="red" onClick={() => openReviewAction("bank_reject", organization)} disabled={submitting} />}
+                            {organization.bankVerificationStatus === "verified" && <>
+                              {!["approved", "active"].includes(organization.approvalStatus) && organization.approvalStatus !== "blocked" && <button type="button" className="rounded-md bg-[#208a3c] px-2.5 py-1.5 text-xs font-semibold text-white" onClick={() => approveOrganization(organization)} disabled={submitting}>Approve Store</button>}
+                              {organization.approvalStatus !== "rejected" && <IconButton title="Reject Store" icon={<MdClose size={18} />} tone="red" onClick={() => openReviewAction("reject", organization)} disabled={submitting} />}
+                              {["approved", "active"].includes(organization.approvalStatus) && (organization.goLiveStatus === "live"
+                                ? <IconButton title="Revoke Go Live" icon={<MdClose size={18} />} tone="red" onClick={() => openReviewAction("golive_revoke", organization)} disabled={submitting} />
+                                : <IconButton title="Approve Go Live" icon={<MdRocketLaunch size={18} />} tone="blue" onClick={() => approveGoLive(organization)} disabled={submitting} />)}
+                            </>}
+                          </>}
+                          {organization.approvalStatus !== "blocked" && <IconButton title="Block Store" icon={<MdBlock size={18} />} tone="red" onClick={() => openReviewAction("block", organization)} disabled={submitting} />}
 	                        </>
 	                      )}
                     </div>
