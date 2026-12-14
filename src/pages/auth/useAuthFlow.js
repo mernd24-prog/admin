@@ -86,7 +86,8 @@ const getEmailValidationError = (value) => {
 const sanitizeRegisterName = (value = "") =>
   String(value || "")
     .replace(/[^A-Za-z]/g, "")
-    .slice(0, REGISTER_NAME_MAX_LENGTH);
+    .slice(0, REGISTER_NAME_MAX_LENGTH)
+    .replace(/^[a-z]/, (letter) => letter.toUpperCase());
 
 const DEFAULT_FORM_FIELDS = {
   email: "",
@@ -100,6 +101,7 @@ const DEFAULT_FORM_FIELDS = {
   lastName: "",
   phone: "",
   registerEmail: "",
+  registerOtpDeliveryMode: "",
   registerPassword: "",
   confirmRegisterPassword: "",
   referralCode: "",
@@ -1084,7 +1086,13 @@ export const useAuthFlow = ({
         if (!response?.error) {
           toast.success(getSuccessMessage(response, "OTP sent successfully"));
           setVerificationCode(EMPTY_OTP);
-          writeAuthFlowDraft(formFields, EMPTY_OTP);
+          const nextFields = {
+            ...formFields,
+            registerOtpDeliveryMode:
+              response?.payload?.data?.deliveryMode || response?.payload?.deliveryMode || "",
+          };
+          setFormFields(nextFields);
+          writeAuthFlowDraft(nextFields, EMPTY_OTP);
           setResendCooldown(RESEND_COOLDOWN_SECONDS);
           navigate(AUTH_ROUTES.REGISTER_VERIFY_OTP);
         } else {
@@ -1129,6 +1137,18 @@ export const useAuthFlow = ({
     ],
   );
 
+  const handleRegistrationExpiry = useCallback((message) => {
+    if (!/registration session expired/i.test(String(message || ""))) return false;
+    const nextFields = { ...formFields, registerOtpDeliveryMode: "" };
+    setFormFields(nextFields);
+    setVerificationCode(EMPTY_OTP);
+    setResendCooldown(0);
+    writeAuthFlowDraft(nextFields, EMPTY_OTP);
+    toast.error("Registration session expired. Please review your details and register again.");
+    navigate(AUTH_ROUTES.REGISTER, { replace: true });
+    return true;
+  }, [formFields, navigate]);
+
   const handleRegisterOtpSubmit = useCallback(
     async (event) => {
       event.preventDefault();
@@ -1170,7 +1190,8 @@ export const useAuthFlow = ({
           resetForm();
           navigate(AUTH_ROUTES.LOGIN);
         } else {
-          const message = response.payload || "Invalid or expired OTP.";
+          const message = getApiErrorMessage(response, "Invalid or expired OTP.");
+          if (handleRegistrationExpiry(message)) return;
           setFormErrors((prev) => ({ ...prev, verificationCode: message }));
         }
       } catch (error) {
@@ -1183,6 +1204,7 @@ export const useAuthFlow = ({
     [
       dispatch,
       formFields.registerEmail,
+      handleRegistrationExpiry,
       navigate,
       resetForm,
       setInlineError,
@@ -1190,10 +1212,13 @@ export const useAuthFlow = ({
     ],
   );
 
+  const resendInFlightRef = useRef(false);
+
   const handleResendOtp = useCallback(
     async (event) => {
       event.preventDefault();
-      if (resendCooldown > 0) return;
+      if (resendCooldown > 0 || resendInFlightRef.current) return;
+      resendInFlightRef.current = true;
 
       try {
         setFormAnimation("loading");
@@ -1206,14 +1231,19 @@ export const useAuthFlow = ({
         const response = await dispatch(resendOtp({ email, purpose }));
         if (!response?.error) {
           toast.success(getSuccessMessage(response, "OTP resent successfully"));
+          const deliveryMode =
+            response?.payload?.data?.deliveryMode || response?.payload?.deliveryMode;
+          const nextFields = isRegistrationOtp && deliveryMode
+            ? { ...formFields, registerOtpDeliveryMode: deliveryMode }
+            : formFields;
+          setFormFields(nextFields);
           setVerificationCode(EMPTY_OTP);
-          writeAuthFlowDraft(formFields, EMPTY_OTP);
+          writeAuthFlowDraft(nextFields, EMPTY_OTP);
           setResendCooldown(RESEND_COOLDOWN_SECONDS);
         } else {
-          setInlineError(
-            activeFormType,
-            response?.payload || "Failed to resend OTP",
-          );
+          const message = getApiErrorMessage(response, "Failed to resend OTP");
+          if (isRegistrationOtp && handleRegistrationExpiry(message)) return;
+          setInlineError(activeFormType, message);
         }
       } catch (error) {
         setInlineError(
@@ -1221,9 +1251,11 @@ export const useAuthFlow = ({
           getApiErrorMessage(error, "Failed to resend code. Please try again."),
         );
         console.error("Resend OTP error:", error);
+      } finally {
+        resendInFlightRef.current = false;
       }
     },
-    [activeFormType, dispatch, formFields, resendCooldown, setInlineError],
+    [activeFormType, dispatch, formFields, handleRegistrationExpiry, resendCooldown, setInlineError],
   );
 
   const goToLogin = useCallback(

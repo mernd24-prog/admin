@@ -22,6 +22,7 @@ const OtpVerificationCard = ({
   onResendOtp,
   phone,
   maskedPhone,
+  deliveryMode,
   email,
 }) => {
   const displayPhone = maskedPhone || maskPhoneNumber(phone);
@@ -29,16 +30,31 @@ const OtpVerificationCard = ({
   const displayEmail = emailLocalPart && emailDomain
     ? `${emailLocalPart.slice(0, 2)}${"*".repeat(Math.max(emailLocalPart.length - 2, 1))}@${emailDomain}`
     : email;
-  const isEmailDelivery = Boolean(email);
+  const showPhone = deliveryMode !== undefined
+    ? /sms|whatsapp/.test(deliveryMode)
+    : !email;
+  const showEmail = deliveryMode !== undefined
+    ? /email/.test(deliveryMode)
+    : Boolean(email);
 
   return (
     <div className="relative z-10  mx-auto flex w-full max-w-full flex-col items-center justify-center">
-      <p className="text-center font-[Inter] text-[16px] font-medium leading-[22px] tracking-[0%] text-[#2E2E2E]">
-        {isEmailDelivery ? "Email Address: " : "Phone Number : "}
-        <span className="font-semibold text-[#3E4094]">
-          {isEmailDelivery ? displayEmail : displayPhone || "Registered mobile number"}
-        </span>
-      </p>
+      <div className="text-center font-[Inter] text-[16px] font-medium leading-[22px] tracking-[0%] text-[#2E2E2E]">
+        {showPhone && (
+          <p>
+            {deliveryMode?.includes("whatsapp") ? "WhatsApp Number: " : "Phone Number: "}
+            <span className="font-semibold text-[#3E4094]">
+              {displayPhone || "Registered mobile number"}
+            </span>
+          </p>
+        )}
+        {showEmail && (
+          <p>
+            Email Address: <span className="font-semibold text-[#3E4094]">{displayEmail}</span>
+          </p>
+        )}
+        {!showPhone && !showEmail && <p>Enter your verification code</p>}
+      </div>
 
       <OtpCodeInputs
         codeInputRefs={codeInputRefs}
