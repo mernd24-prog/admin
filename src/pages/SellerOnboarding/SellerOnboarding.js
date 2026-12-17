@@ -1437,6 +1437,22 @@ const SellerOnboarding = () => {
     { parentId: pickupCountryId, limit: 250 },
     { enabled: Boolean(pickupCountryId) },
   );
+  // Older seller profiles may store the state's Mongo ID, while this form
+  // stores and submits the state name. Resolve IDs to their display names as
+  // soon as the dropdown options are available.
+  useEffect(() => {
+    if (!pickupStates.options.length || !profileForm.pickupState) return;
+    const match = pickupStates.options.find(
+      (option) => String(option.id) === String(profileForm.pickupState),
+    );
+    if (match && match.value !== profileForm.pickupState) {
+      setProfileForm((previous) =>
+        previous.pickupState === profileForm.pickupState
+          ? { ...previous, pickupState: match.value }
+          : previous,
+      );
+    }
+  }, [pickupStates.options, profileForm.pickupState]);
   const businessCountryId = optionIdByValue(
     countries.options,
     profileForm.businessAddressCountry,
