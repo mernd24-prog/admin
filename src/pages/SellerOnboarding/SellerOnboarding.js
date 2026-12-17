@@ -2375,10 +2375,12 @@ const SellerOnboarding = () => {
     details.forEach((detail) => {
       const field = onboardingErrorField(getBackendDetailField(detail));
       if (field) {
-        nextErrors[field] =
-          field === "supportEmail"
-            ? "Please enter a valid business official email"
-            : detail.message;
+        const message = String(detail.message || "").trim();
+        nextErrors[field] = field === "supportEmail"
+          ? "Please enter a valid business official email"
+          : field === "gstNumber" && /^not[_\s-]?valid$/i.test(message)
+            ? "GST number is invalid. Check the 15-character GSTIN and try again."
+            : message;
       }
     });
     setErrors((prev) => ({ ...prev, ...nextErrors }));
@@ -2399,7 +2401,13 @@ const SellerOnboarding = () => {
     if (profileDetails.length)
       setBackendFieldErrors(profileDetails, setProfileErrors);
     setStep(errorStep);
-    toast.error(parsed.message);
+    const hasInvalidGst = profileDetails.some((detail) =>
+      onboardingErrorField(getBackendDetailField(detail)) === "gstNumber" &&
+      /^not[_\s-]?valid$/i.test(String(detail.message || "").trim()),
+    );
+    toast.error(hasInvalidGst
+      ? "GST number is invalid. Check the 15-character GSTIN and try again."
+      : parsed.message);
   };
 
   const getAadhaarPrefill = (data = {}) =>
@@ -3864,28 +3872,25 @@ const SellerOnboarding = () => {
     }
     try {
       setPageLoading(true);
-      // Step 1 already saves KYC in the background. Reuse that result instead
-      // of posting the same documents a second time from Step 2.
-      let kycReady = kycSubmittedApi;
+      // Wait for the initial background KYC save, then validate the current
+      // identity/business payload before allowing the seller to reach Bank Details.
       if (kycSavePromiseRef.current) {
-        kycReady = await kycSavePromiseRef.current;
-        if (!kycReady) return;
+        const initialKycSaveReady = await kycSavePromiseRef.current;
+        if (!initialKycSaveReady) return;
       }
-      if (!kycReady) {
-        const localIdentityOk = await runIdentityLocalPrechecks();
-        if (!localIdentityOk) return;
-        const kycPayload = await buildKycPayload({
-          includeGstCertificate: true,
-          includeBusinessType: true,
-        });
-        const kycResponse = await dispatch(submitSellerKyc(kycPayload)).unwrap();
-        const uploadedDocuments = unwrapKycDocuments(kycResponse);
-        if (Object.keys(uploadedDocuments).length) {
-          setDocumentUrls((prev) => ({ ...prev, ...uploadedDocuments }));
-        }
-        setKycSubmittedApi(true);
-        setRequiresKycRefresh(false);
+      const localIdentityOk = await runIdentityLocalPrechecks();
+      if (!localIdentityOk) return;
+      const kycPayload = await buildKycPayload({
+        includeGstCertificate: true,
+        includeBusinessType: true,
+      });
+      const kycResponse = await dispatch(submitSellerKyc(kycPayload)).unwrap();
+      const uploadedDocuments = unwrapKycDocuments(kycResponse);
+      if (Object.keys(uploadedDocuments).length) {
+        setDocumentUrls((prev) => ({ ...prev, ...uploadedDocuments }));
       }
+      setKycSubmittedApi(true);
+      setRequiresKycRefresh(false);
       await dispatch(
         updateSellerOnboardingProfile(buildProfilePayload()),
       ).unwrap();
