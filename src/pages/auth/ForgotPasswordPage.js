@@ -20,7 +20,7 @@ const ForgotPasswordPage = () => {
       <Loader loading={auth.isBusy} />
       <FormLayout
         title="Password Recovery"
-        subTitle="Enter your email to recover your password."
+        subTitle="Enter your email and we’ll send you a password reset OTP."
         onSubmit={auth.handleForgotPasswordSubmit}
         bottomText="Don't have an account?"
         linkText="Register"
@@ -55,7 +55,7 @@ const ForgotPasswordPage = () => {
             />
             <FormSubmitButton
               buttonLabel={
-                auth.loading ? "Sending Reset Link..." : "Send Reset Link"
+                auth.loading ? "Sending OTP..." : "Send Password Reset OTP"
               }
             />
           </div>
