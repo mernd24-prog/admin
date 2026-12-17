@@ -537,6 +537,7 @@ const DealManagement = () => {
     reason: "",
     note: "",
   });
+  const [reasonError, setReasonError] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
 
   const fetchDeals = useCallback(async () => {
@@ -700,7 +701,6 @@ const DealManagement = () => {
       sellerId: product.sellerId || "",
       productId: product.id,
       productLabel: product.label,
-      title: `${product.label} Deal`,
       variantId: product.variantId || "",
       variantSku: product.variantSku || "",
       allocatedQuantity: product.stock || "",
@@ -742,7 +742,6 @@ const DealManagement = () => {
       sellerId: current.sellerId || product.sellerId || "",
       productId: product.id,
       productLabel: product.label,
-      title: current.title || `${product.label} Deal`,
       variantId: product.variantId || "",
       variantSku: product.variantSku || "",
       allocatedQuantity: current.allocatedQuantity || product.stock || "",
@@ -946,11 +945,15 @@ const DealManagement = () => {
     }
   };
 
-  const openConfirm = (action, deal) =>
+  const openConfirm = (action, deal) => {
+    setReasonError("");
     setConfirm({ open: true, action, deal, reason: "", note: "" });
+  };
 
-  const closeConfirm = () =>
+  const closeConfirm = () => {
+    setReasonError("");
     setConfirm({ open: false, action: "", deal: null, reason: "", note: "" });
+  };
 
   const submitAction = useCallback(async () => {
     const { action, deal, reason, note } = confirm;
@@ -965,9 +968,15 @@ const DealManagement = () => {
     };
 
     if (["reject", "cancel"].includes(action) && !reason.trim()) {
-      toast.error("Reason is required");
+      setReasonError("Reason is required.");
       return;
     }
+
+    if (["reject", "cancel"].includes(action) && reason.trim().length < 10) {
+      setReasonError("Reason must be at least 10 characters.");
+      return;
+    }
+    setReasonError("");
 
     try {
       setActionLoading(true);
@@ -1935,7 +1944,6 @@ const DealManagement = () => {
           loading={actionLoading}
           submitButtonText={display(confirm.action)}
           closeButtonText="Cancel"
-          width="520px"
         >
           {["reject", "cancel"].includes(confirm.action) && (
             <div className="space-y-5">
@@ -2042,11 +2050,17 @@ const DealManagement = () => {
                   label=""
                   type="textarea"
                   value={confirm.reason}
+                  minLength={10}
+                  maxLength={500}
+                  showLengthCount
+                  limitMessage="Enter at least 10 characters (maximum 500)."
+                  errorMessage={reasonError}
                   onChange={(event) =>
-                    setConfirm((current) => ({
-                      ...current,
-                      reason: event.target.value,
-                    }))
+                    {
+                      const reason = event.target.value;
+                      setConfirm((current) => ({ ...current, reason }));
+                      if (reason.trim().length >= 10) setReasonError("");
+                    }
                   }
                   placeholder={
                     confirm.action === "cancel"
