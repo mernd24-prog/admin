@@ -2376,10 +2376,17 @@ const SellerOnboarding = () => {
       const field = onboardingErrorField(getBackendDetailField(detail));
       if (field) {
         const message = String(detail.message || "").trim();
+        const normalizedMessage = message.toLowerCase();
+        const isGstDuplicate = field === "gstNumber" &&
+          /already linked|already registered|duplicate|already exists/.test(normalizedMessage);
+        const isGstInvalid = field === "gstNumber" &&
+          (/^not[_\s-]?valid$/i.test(message) || /invalid|not valid/.test(normalizedMessage));
         nextErrors[field] = field === "supportEmail"
           ? "Please enter a valid business official email"
-          : field === "gstNumber" && /^not[_\s-]?valid$/i.test(message)
-            ? "GST number is invalid. Check the 15-character GSTIN and try again."
+          : isGstDuplicate
+            ? "This GST number is already registered."
+            : isGstInvalid
+              ? "Invalid GST number. Please check and try again."
             : message;
       }
     });
@@ -2401,13 +2408,19 @@ const SellerOnboarding = () => {
     if (profileDetails.length)
       setBackendFieldErrors(profileDetails, setProfileErrors);
     setStep(errorStep);
-    const hasInvalidGst = profileDetails.some((detail) =>
-      onboardingErrorField(getBackendDetailField(detail)) === "gstNumber" &&
-      /^not[_\s-]?valid$/i.test(String(detail.message || "").trim()),
+    const gstError = profileDetails.find((detail) =>
+      onboardingErrorField(getBackendDetailField(detail)) === "gstNumber",
     );
-    toast.error(hasInvalidGst
-      ? "GST number is invalid. Check the 15-character GSTIN and try again."
-      : parsed.message);
+    const gstMessage = String(gstError?.message || "").trim().toLowerCase();
+    const isGstDuplicate = /already linked|already registered|duplicate|already exists/.test(gstMessage);
+    const isGstInvalid = gstError &&
+      (/^not[_\s-]?valid$/i.test(String(gstError.message || "").trim()) ||
+        /invalid|not valid/.test(gstMessage));
+    toast.error(isGstDuplicate
+      ? "This GST number is already registered."
+      : isGstInvalid
+        ? "Invalid GST number. Please check and try again."
+        : parsed.message);
   };
 
   const getAadhaarPrefill = (data = {}) =>
