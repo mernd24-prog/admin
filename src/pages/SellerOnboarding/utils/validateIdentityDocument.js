@@ -14,10 +14,78 @@ async function getWorker() {
   }
   return workerPromise;
 }
-async function recognize(input) {
+async function recognize(input, mode = '11') {
   const worker = await getWorker();
+  await worker.setParameters({ tessedit_pageseg_mode: mode });
   const result = await worker.recognize(input, { rotateAuto: true });
   return result.data.text;
+}
+async function recognizeImage(file, field, identity) {
+  let text;
+  try { text = await recognize(file); }
+  catch { throw new Error('Unable to read this document. Upload a clear English/bilingual card image or an unlocked PDF, then retry.'); }
+  try {
+    validateIdentityDocumentText(text, field, identity);
+    return text;
+  } catch (validationError) {
+    // Sparse-text OCR can miss the heading on bilingual cards. Retry an
+    // enlarged grayscale image as a text block, with the same validation.
+    const url = URL.createObjectURL(file);
+    const canvas = document.createElement('canvas');
+    try {
+      const image = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = url;
+      });
+      const scale = Math.min(2, 3000 / Math.max(image.naturalWidth, image.naturalHeight));
+      canvas.width = Math.round(image.naturalWidth * scale);
+      canvas.height = Math.round(image.naturalHeight * scale);
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.filter = 'grayscale(1) contrast(1.2)';
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const retryText = await recognize(canvas, '6');
+      try {
+        validateIdentityDocumentText(retryText, field, identity);
+        return retryText;
+      } catch (retryValidationError) {
+        if (field !== 'aadhaarFrontFile') throw retryValidationError;
+      }
+      // Photos, QR codes and bilingual text can confuse whole-card layout
+      // detection. Read the front's heading, identity area and number strip
+      // separately, then apply the original rules to the extracted text.
+      const regions = [
+        [0, 0, 1, 0.28, '6'],
+        [0.27, 0.2, 0.73, 0.4, '11'],
+        [0.15, 0.68, 0.65, 0.22, '6'],
+      ];
+      const parts = [];
+      for (const [x, y, width, height, mode] of regions) {
+        const crop = document.createElement('canvas');
+        try {
+          crop.width = Math.round(canvas.width * width);
+          crop.height = Math.round(canvas.height * height);
+          crop.getContext('2d').drawImage(canvas,
+            Math.round(canvas.width * x), Math.round(canvas.height * y), crop.width, crop.height,
+            0, 0, crop.width, crop.height);
+          parts.push(await recognize(crop, mode));
+        } finally { crop.width = crop.height = 0; }
+      }
+      const regionText = parts.join('\n');
+      validateIdentityDocumentText(regionText, field, identity);
+      return regionText;
+    } catch (retryError) {
+      // Preserve a specific validation error rather than hiding it behind a
+      // generic read failure when the browser cannot prepare the retry.
+      throw validationError;
+    } finally {
+      URL.revokeObjectURL(url);
+      canvas.width = canvas.height = 0;
+    }
+  }
 }
 async function extractText(file, field, identity) {
   if (file.type !== 'application/pdf') return recognize(file);
@@ -51,6 +119,10 @@ async function extractText(file, field, identity) {
 export const validateIdentityDocument = (file, field, identity) => {
   if (!['panDocumentFile', 'aadhaarFrontFile', 'aadhaarBackFile'].includes(field)) return Promise.resolve();
   const task = queue.then(async () => {
+    if (file.type !== 'application/pdf') {
+      await recognizeImage(file, field, identity);
+      return;
+    }
     let text;
     try { text = await extractText(file, field, identity); }
     catch { throw new Error('Unable to read this document. Upload a clear English/bilingual card image or an unlocked PDF, then retry.'); }

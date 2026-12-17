@@ -188,10 +188,12 @@ const createErrorResponseInterceptor = (instance) => async (error) => {
         };
         return instance(originalRequest);
       }
-      forceLogout(
-        getAuthErrorCode(refreshError) || "TOKEN_EXPIRED",
-        getAuthErrorMessage(refreshError),
-      );
+      if (shouldForceLogout(refreshError)) {
+        forceLogout(
+          getAuthErrorCode(refreshError) || "TOKEN_EXPIRED",
+          getAuthErrorMessage(refreshError),
+        );
+      }
       return Promise.reject(refreshError);
     }
   }

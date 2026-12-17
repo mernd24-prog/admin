@@ -5,7 +5,10 @@ const delay = (ms, signal) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => { signal?.removeEventListener('abort', cancel); resolve(); }, ms);
   signal?.addEventListener('abort', cancel, { once: true });
 });
-export const waitForDocument = async ({ documentId, readStatus, onStatus, signal, timeoutMs = 180000, intervalMs = 1500 }) => {
+// Status is intentionally polled less often than the upload acknowledgement;
+// the worker normally needs a few seconds and a faster interval only creates
+// duplicate status traffic without making processing faster.
+export const waitForDocument = async ({ documentId, readStatus, onStatus, signal, timeoutMs = 180000, intervalMs = 3000 }) => {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (signal?.aborted) throw aborted();

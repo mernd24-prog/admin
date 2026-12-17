@@ -1,5 +1,4 @@
 import { waitForDocument } from "./utils/waitForDocument";
-import { validateIdentityDocument } from "./utils/validateIdentityDocument";
 import { prepareDocumentImage } from "./utils/prepareDocumentImage";
 import {
   routeOnboardingError,
@@ -42,6 +41,9 @@ import useDropdownOptions, {
   withSelectedOption,
 } from "../../hooks/useDropdownOptions";
 import { AUTH_ROUTES } from "../auth/authRoutes";
+
+const getResponseData = (response = {}) =>
+  response?.data?.data || response?.data || response || {};
 
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]{3}$/;
@@ -1043,7 +1045,6 @@ const DocumentUploadField = ({
   onDrop,
   emptyText,
   helpAction = null,
-  uploadStatus = "",
 }) => {
   const [previewUrl, setPreviewUrl] = useState("");
 
@@ -1152,7 +1153,6 @@ const DocumentUploadField = ({
         )}
       </div>
 
-      {uploadStatus && <p role="status" className="text-xs text-gray-600">{uploadStatus}</p>}
       {helpAction}
 
       {error && <p className="text-xs text-red-500">{error}</p>}
@@ -1315,7 +1315,9 @@ const SellerOnboarding = () => {
     return () => controller.abort();
   }, []);
   const documentUploadsRef = useRef(new WeakMap());
-  const existingDocumentChecksRef = useRef(new Map());
+  const kycSavePromiseRef = useRef(null);
+  const documentPollingRef = useRef(new Map());
+  const [documentJobs, setDocumentJobs] = useState({});
   const documentSelectionRef = useRef({});
   const [documentUploadStatus, setDocumentUploadStatus] = useState({});
 
@@ -1448,6 +1450,11 @@ const SellerOnboarding = () => {
     () => getRegistrationContact(seller?.onboardingUser, flowState),
     [flowState, seller?.onboardingUser],
   );
+  const registrationUser = flowState?.user || seller?.onboardingUser?.user || seller?.onboardingUser;
+  const normalizeContactPhone = value => String(value || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+  const mobileNumberVerified = registrationUser?.phoneVerified === true &&
+    Boolean(normalizeContactPhone(registrationUser.phone)) &&
+    normalizeContactPhone(registrationUser.phone) === normalizeContactPhone(kycForm.mobileNumber);
   const getResolvedSupportEmail = () =>
     String(
       profileForm.supportEmail ||
@@ -1636,6 +1643,8 @@ const SellerOnboarding = () => {
       if (draft.profileForm) {
         setProfileForm((prev) => ({ ...prev, ...draft.profileForm }));
       }
+      if (draft.documentJobs) setDocumentJobs(draft.documentJobs);
+      if (draft.documentUrls) setDocumentUrls(prev => ({ ...prev, ...draft.documentUrls }));
       if (draft.bankForm) {
         setBankForm((prev) => ({ ...prev, ...draft.bankForm }));
       }
@@ -1661,9 +1670,11 @@ const SellerOnboarding = () => {
       profileForm,
       bankForm,
       step,
+      documentJobs,
+      documentUrls,
     });
     localStorage.setItem(draftKey, JSON.stringify(draft));
-  }, [bankForm, draftKey, draftLoaded, kycForm, profileForm, step]);
+  }, [bankForm, draftKey, draftLoaded, kycForm, profileForm, step, documentJobs, documentUrls]);
 
   useEffect(() => {
     dispatch(fetchAuthStatus({ token: onboardingToken }));
@@ -2318,6 +2329,41 @@ const SellerOnboarding = () => {
     setStep,
   ]);
 
+  const monitorDocument = (job) => {
+    const cached = documentPollingRef.current.get(job.documentId);
+    if (cached) return cached;
+    const signal = documentUploadAbortRef.current?.signal;
+    const pending = waitForDocument({ documentId: job.documentId, signal,
+      readStatus: async documentId => getResponseData(await apiRequest("GET",
+        `${ENDPOINTS.sellers.onboardingKyc}/document-uploads/${documentId}`, undefined, "json", onboardingToken, { signal })),
+    });
+    documentPollingRef.current.set(job.documentId, pending);
+    pending.catch(() => documentPollingRef.current.delete(job.documentId));
+    return pending;
+  };
+
+  // Persist document IDs so reloading does not discard background uploads.
+  useEffect(() => {
+    if (!draftLoaded || !canAccess || reviewLockedStatusRoute) return;
+    let cancelled = false;
+    Object.entries(documentJobs).forEach(([fieldName, job]) => {
+      if (documentSelectionRef.current[fieldName]) return;
+      monitorDocument(job).then(ready => {
+        if (cancelled) return;
+        documentReferencesRef.current.set(ready.url, ready.documentId);
+        setDocumentUrls(prev => prev[job.urlKey] === ready.url ? prev : { ...prev, [job.urlKey]: ready.url });
+      }).catch(error => {
+        if (cancelled || error.name === 'AbortError') return;
+        setDocumentUploadStatus(prev => ({ ...prev, [fieldName]: "Document not accepted" }));
+        setKycErrors(prev => ({ ...prev, [fieldName]: error.message }));
+        setStep(1);
+      });
+    });
+    return () => { cancelled = true; };
+    // Each job is immutable; monitoring is restarted only after restoration/replacement.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [documentJobs, draftLoaded, onboardingToken, canAccess, reviewLockedStatusRoute]);
+
   if (!canAccess) return <Navigate to="/login" />;
 
   if (reviewLockedStatusRoute) {
@@ -2355,9 +2401,6 @@ const SellerOnboarding = () => {
     setStep(errorStep);
     toast.error(parsed.message);
   };
-
-  const getResponseData = (response = {}) =>
-    response?.data?.data || response?.data || response || {};
 
   const getAadhaarPrefill = (data = {}) =>
     data.prefill ||
@@ -2773,6 +2816,7 @@ const SellerOnboarding = () => {
         const previous = kycForm[field];
         if (previous) documentUploadsRef.current.delete(previous);
         documentSelectionRef.current[field] = null;
+        setDocumentJobs(prev => { const next = { ...prev }; delete next[field]; return next; });
         setKycForm(prev => ({ ...prev, [field]: null }));
         setDocumentUrls(prev => ({ ...prev, [url]: "" }));
         setDocumentUploadStatus(prev => ({ ...prev, [field]: "" }));
@@ -2846,48 +2890,40 @@ const SellerOnboarding = () => {
     setDocumentUploadStatus(prev => ({ ...prev, [fieldName]: "Preparing and uploading…" }));
     const pending = (async () => {
       const prepared = await prepareDocumentImage(file);
-      if (["panDocumentFile", "aadhaarFrontFile", "aadhaarBackFile"].includes(fieldName)) {
-        if (documentSelectionRef.current[fieldName] === file) {
-          setDocumentUploadStatus(prev => ({ ...prev, [fieldName]: "Checking document…" }));
-        }
-        await validateIdentityDocument(prepared, fieldName, {
-          panNumber: kycForm.panNumber.trim(), aadhaarNumber: kycForm.aadhaarNumber.trim(),
-        });
-        if (documentSelectionRef.current[fieldName] !== file) throw new Error("Document selection changed. Please retry.");
-        setDocumentUploadStatus(prev => ({ ...prev, [fieldName]: "Document checked. Uploading…" }));
-      }
+      if (documentSelectionRef.current[fieldName] !== file) throw new Error("Document selection changed. Please retry.");
       const payload = await readFileAsUploadPayload(prepared);
       if (!detectDocumentMimeType(new Uint8Array(await prepared.slice(0, 12).arrayBuffer()))) {
         throw new Error("File content must be a valid JPG, PNG, WEBP or PDF document.");
       }
       const signal = documentUploadAbortRef.current?.signal;
       const response = await apiRequest("POST", `${ENDPOINTS.sellers.onboardingKyc}/document-uploads`,
-        { documents: { [urlKey]: payload } }, "json", onboardingToken, { signal });
+        { documents: { [urlKey]: payload }, identity: {
+          panNumber: PAN_REGEX.test(kycForm.panNumber.trim()) ? kycForm.panNumber.trim() : '',
+          aadhaarNumber: AADHAAR_REGEX.test(kycForm.aadhaarNumber.trim()) ? kycForm.aadhaarNumber.trim() : '',
+        } }, "json", onboardingToken, { signal });
       const staged = getResponseData(response)?.documents?.[urlKey];
       if (!staged?.documentId) throw new Error("Upload did not return a document ID. Please retry.");
-      const ready = await waitForDocument({ documentId: staged.documentId, signal,
-        readStatus: async documentId => getResponseData(await apiRequest("GET",
-          `${ENDPOINTS.sellers.onboardingKyc}/document-uploads/${documentId}`, undefined, "json", onboardingToken, { signal })),
-        onStatus: state => {
-          if (documentSelectionRef.current[fieldName] === file) {
-            setDocumentUploadStatus(prev => ({ ...prev, [fieldName]: state.status === "ready"
-              ? "Document ready" : state.status === "processing" ? "Processing document…" : "Uploaded. Waiting for processing…" }));
-          }
-        },
-      });
+      if (documentSelectionRef.current[fieldName] !== file) throw new Error("Document selection changed. Please retry.");
+      const job = { documentId: staged.documentId, urlKey };
+      setDocumentJobs(prev => ({ ...prev, [fieldName]: job }));
+      const ready = await monitorDocument(job);
       if (documentSelectionRef.current[fieldName] === file) {
         documentReferencesRef.current.set(ready.url, ready.documentId);
         setDocumentUrls(prev => ({ ...prev, [urlKey]: ready.url }));
         setKycErrors(prev => ({ ...prev, [fieldName]: null }));
       }
       return { documentId: ready.documentId };
-    })();
+    })().catch(error => {
+      error.details = [{ field: fieldName, message: error.message }];
+      throw error;
+    });
     documentUploadsRef.current.set(file, pending);
     pending.catch(error => {
       documentUploadsRef.current.delete(file);
       if (!documentUploadAbortRef.current?.signal.aborted && documentSelectionRef.current[fieldName] === file) {
         setDocumentUploadStatus(prev => ({ ...prev, [fieldName]: "Document not accepted — select a clear matching card to retry" }));
         setKycErrors(prev => ({ ...prev, [fieldName]: error?.message || "Document upload failed" }));
+        if (["panDocumentFile", "aadhaarFrontFile", "aadhaarBackFile"].includes(fieldName)) setStep(1);
       }
     });
     return pending;
@@ -3347,7 +3383,7 @@ const SellerOnboarding = () => {
     } else if (!isPanVerified) {
       errors.panNumber = "Verify PAN before continuing.";
     }
-    if (!kycForm.panDocumentFile && !documentUrls.panDocumentUrl)
+    if (!kycForm.panDocumentFile && !documentUrls.panDocumentUrl && !documentJobs.panDocumentFile)
       errors.panDocumentFile = "PAN document is required";
     if (!kycForm.aadhaarNumber.trim()) {
       errors.aadhaarNumber = "Aadhaar number is required";
@@ -3357,9 +3393,9 @@ const SellerOnboarding = () => {
     } else if (AADHAAR_OTP_UI_ENABLED && !isAadhaarVerified) {
       errors.aadhaarNumber = "Verify Aadhaar OTP before continuing.";
     }
-    if (!kycForm.aadhaarFrontFile && !documentUrls.aadhaarFrontUrl)
+    if (!kycForm.aadhaarFrontFile && !documentUrls.aadhaarFrontUrl && !documentJobs.aadhaarFrontFile)
       errors.aadhaarFrontFile = "Aadhaar front image is required";
-    if (!kycForm.aadhaarBackFile && !documentUrls.aadhaarBackUrl)
+    if (!kycForm.aadhaarBackFile && !documentUrls.aadhaarBackUrl && !documentJobs.aadhaarBackFile)
       errors.aadhaarBackFile = "Aadhaar back image is required";
     if (fieldName) {
       setKycErrors((prev) => ({
@@ -3377,37 +3413,10 @@ const SellerOnboarding = () => {
 
   const getDocumentUploadValue = async (file, existingUrl, identityField) => {
     if (!(file instanceof File || file instanceof Blob)) {
-      if (existingUrl && identityField) {
-        // A URL returned by the backend is already an accepted persisted
-        // document. Do not run browser OCR again when the user navigates
-        // back/forward or logs in again; OCR is performed when a new file is
-        // selected, while backend KYC verification remains authoritative.
-        const persistedDocumentId = documentReferencesRef.current.get(existingUrl);
-        if (persistedDocumentId || existingUrl) return persistedDocumentId ? { documentId: persistedDocumentId } : existingUrl;
-        const cacheKey = `${identityField}:${existingUrl}:${kycForm.panNumber}:${kycForm.aadhaarNumber}`;
-        let check = existingDocumentChecksRef.current.get(cacheKey);
-        if (!check) {
-          check = (async () => {
-            const cacheKey = `seller-identity-check:${identityField}:${existingUrl}:${kycForm.panNumber}:${kycForm.aadhaarNumber}`;
-            try {
-              if (localStorage.getItem(cacheKey) === "ok") return;
-            } catch { /* storage may be unavailable */ }
-            setDocumentUploadStatus(prev => ({ ...prev, [identityField]: "Checking saved document…" }));
-            const response = await fetch(existingUrl);
-            if (!response.ok) throw new Error("Cannot read saved identity document. Please select it again.");
-            const blob = await response.blob();
-            await validateIdentityDocument(blob, identityField, { panNumber: kycForm.panNumber, aadhaarNumber: kycForm.aadhaarNumber });
-            try { localStorage.setItem(cacheKey, "ok"); } catch { /* ignore quota/private mode */ }
-            setDocumentUploadStatus(prev => ({ ...prev, [identityField]: "Document checked" }));
-          })();
-          existingDocumentChecksRef.current.set(cacheKey, check);
-        }
-        try { await check; } catch (error) {
-          existingDocumentChecksRef.current.delete(cacheKey);
-          setDocumentUploadStatus(prev => ({ ...prev, [identityField]: "Document not accepted — select a clear matching card to retry" }));
-          setKycErrors(prev => ({ ...prev, [identityField]: error.message }));
-          throw error;
-        }
+      const savedJob = identityField && documentJobs[identityField];
+      if (savedJob) {
+        const ready = await monitorDocument(savedJob);
+        return { documentId: ready.documentId };
       }
       const documentId = documentReferencesRef.current.get(existingUrl);
       return documentId ? { documentId } : existingUrl || null;
@@ -3819,31 +3828,32 @@ const SellerOnboarding = () => {
   const submitKycStep = async (event) => {
     event.preventDefault();
     if (!validateKyc()) return;
-    try {
-      setPageLoading(true);
-      const localIdentityOk = await runIdentityLocalPrechecks();
-      if (!localIdentityOk) return;
-      const kycPayload = await buildKycPayload();
-      const kycResponse = await dispatch(submitSellerKyc(kycPayload)).unwrap();
-      const uploadedDocuments = unwrapKycDocuments(kycResponse);
-      if (Object.keys(uploadedDocuments).length) {
-        setDocumentUrls((prev) => ({ ...prev, ...uploadedDocuments }));
-      }
-      setKycSubmittedApi(true);
-      setRequiresKycRefresh(false);
-      setProfileForm((prev) => ({
-        ...prev,
-        gstNumber: prev.gstNumber || kycForm.gstNumber,
-      }));
+    if (kycSavePromiseRef.current) {
       setStep(2);
-      // Status refresh is not required to render the next onboarding step.
-      // Keep it in the background so the user is not held by a second API.
-      dispatch(fetchAuthStatus({ token: onboardingToken, force: true }));
-    } catch (error) {
-      handleOnboardingError(error, "Unable to submit KYC details", 1);
-    } finally {
-      setPageLoading(false);
+      return;
     }
+    setProfileForm(prev => ({ ...prev, gstNumber: prev.gstNumber || kycForm.gstNumber }));
+    const save = (async () => {
+      try {
+        const localIdentityOk = await runIdentityLocalPrechecks();
+        if (!localIdentityOk) { setStep(1); return false; }
+        const kycPayload = await buildKycPayload();
+        const kycResponse = await dispatch(submitSellerKyc(kycPayload)).unwrap();
+        const uploadedDocuments = unwrapKycDocuments(kycResponse);
+        if (Object.keys(uploadedDocuments).length) {
+          setDocumentUrls(prev => ({ ...prev, ...uploadedDocuments }));
+        }
+        setKycSubmittedApi(true);
+        setRequiresKycRefresh(false);
+        dispatch(fetchAuthStatus({ token: onboardingToken, force: true }));
+        return true;
+      } catch (error) {
+        handleOnboardingError(error, "Unable to submit KYC details", 1);
+        return false;
+      } finally { kycSavePromiseRef.current = null; }
+    })();
+    kycSavePromiseRef.current = save;
+    setStep(2);
   };
 
   const submitBusinessStep = async (event) => {
@@ -3854,19 +3864,28 @@ const SellerOnboarding = () => {
     }
     try {
       setPageLoading(true);
-      const localIdentityOk = await runIdentityLocalPrechecks();
-      if (!localIdentityOk) return;
-      const kycPayload = await buildKycPayload({
-        includeGstCertificate: true,
-        includeBusinessType: true,
-      });
-      const kycResponse = await dispatch(submitSellerKyc(kycPayload)).unwrap();
-      const uploadedDocuments = unwrapKycDocuments(kycResponse);
-      if (Object.keys(uploadedDocuments).length) {
-        setDocumentUrls((prev) => ({ ...prev, ...uploadedDocuments }));
+      // Step 1 already saves KYC in the background. Reuse that result instead
+      // of posting the same documents a second time from Step 2.
+      let kycReady = kycSubmittedApi;
+      if (kycSavePromiseRef.current) {
+        kycReady = await kycSavePromiseRef.current;
+        if (!kycReady) return;
       }
-      setKycSubmittedApi(true);
-      setRequiresKycRefresh(false);
+      if (!kycReady) {
+        const localIdentityOk = await runIdentityLocalPrechecks();
+        if (!localIdentityOk) return;
+        const kycPayload = await buildKycPayload({
+          includeGstCertificate: true,
+          includeBusinessType: true,
+        });
+        const kycResponse = await dispatch(submitSellerKyc(kycPayload)).unwrap();
+        const uploadedDocuments = unwrapKycDocuments(kycResponse);
+        if (Object.keys(uploadedDocuments).length) {
+          setDocumentUrls((prev) => ({ ...prev, ...uploadedDocuments }));
+        }
+        setKycSubmittedApi(true);
+        setRequiresKycRefresh(false);
+      }
       await dispatch(
         updateSellerOnboardingProfile(buildProfilePayload()),
       ).unwrap();
@@ -4006,6 +4025,8 @@ const SellerOnboarding = () => {
               ...(bankOrganizationId
                 ? { organizationId: bankOrganizationId }
                 : {}),
+              bankDetails: bankForm,
+              ...(documentUrls.bankProofUrl ? { bankProofUrl: documentUrls.bankProofUrl } : {}),
             }),
       ).unwrap();
       const verification = response?.data?.data || response?.data || response;
@@ -4326,17 +4347,24 @@ const SellerOnboarding = () => {
                         *
                       </span>
                     </label>
+                    <div className="relative">
                     <input
                       id="mobileNumber"
                       aria-required="true"
                       name="mobileNumber"
                       type="tel"
-                      className={`${STEP_ONE_INPUT_CLASS} bg-[#f5f1eb]`}
+                      className={`${STEP_ONE_INPUT_CLASS} bg-[#f5f1eb] ${mobileNumberVerified ? 'pr-28' : ''}`}
                       value={kycForm.mobileNumber}
                       readOnly
                       aria-readonly="true"
                       data-has-value={Boolean(kycForm.mobileNumber)}
                     />
+                    {mobileNumberVerified && (
+                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center gap-1 text-xs font-semibold text-green-700">
+                        <CheckCircle2 size={16} aria-hidden="true" /> Verified
+                      </span>
+                    )}
+                    </div>
                     {kycErrors.mobileNumber && (
                       <p className={ERROR_CLASS}>{kycErrors.mobileNumber}</p>
                     )}
@@ -4516,7 +4544,6 @@ const SellerOnboarding = () => {
                     accept={KYC_IMAGE_ACCEPT}
                     onDrop={onKycDocumentDrop("aadhaarFrontFile")}
                     onChange={onKycDocumentFileChange("aadhaarFrontFile")}
-                    uploadStatus={documentUploadStatus.aadhaarFrontFile}
                     emptyText="Drag Aadhaar front image here"
                   />
 
@@ -4530,7 +4557,6 @@ const SellerOnboarding = () => {
                     accept={KYC_IMAGE_ACCEPT}
                     onDrop={onKycDocumentDrop("aadhaarBackFile")}
                     onChange={onKycDocumentFileChange("aadhaarBackFile")}
-                    uploadStatus={documentUploadStatus.aadhaarBackFile}
                     emptyText="Drag Aadhaar back image here"
                   />
 
@@ -4545,7 +4571,6 @@ const SellerOnboarding = () => {
                       accept={KYC_DOCUMENT_ACCEPT}
                       onDrop={onKycDocumentDrop("panDocumentFile")}
                       onChange={onKycDocumentFileChange("panDocumentFile")}
-                    uploadStatus={documentUploadStatus.panDocumentFile}
                       emptyText="Drag PAN file here"
                     />
                   </div>
@@ -5251,6 +5276,10 @@ const SellerOnboarding = () => {
                     </div>
                   )}
 
+                {!(bankVerification.mode === "manual" &&
+                  ["review_required", "manual_submitted"].includes(
+                    bankVerification.status,
+                  )) && (
                 <div
                   className="mb-5 rounded-md border border-gray-200 bg-gray-50 px-4 py-3"
                   role="status"
@@ -5291,6 +5320,7 @@ const SellerOnboarding = () => {
                     {bankChecking ? "Checking..." : "Check verification status"}
                   </button>
                 </div>
+                )}
                 <fieldset
                   disabled={isOnboardingLoading || bankChecking}
                   className="grid w-full grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2"

@@ -27,7 +27,7 @@ import {
   getStoredRole,
   isAllowedRoleForCurrentPanel,
 } from "../_helpers/authStorage";
-import { forceLogout } from "../_helpers/authSession";
+import { forceLogout, shouldForceLogoutForResponse } from "../_helpers/authSession";
 import { isSellerPanel } from "../_helpers/panelConfig";
 import { clearSellerOnboarding } from "../Redux/seller-slice";
 import {
@@ -52,22 +52,20 @@ const App = () => {
         if (fetchAuthStatus.rejected.match(result)) {
           const hasAccessToken = !!sessionStorage.getItem("accessToken");
           const errorCode = result.payload?.code;
-          // Only force logout for definitive auth rejections (not network errors).
-          // Network errors have no code; token/session errors always carry a code.
-          const isAuthRejection = Boolean(errorCode);
+          const isAuthRejection = shouldForceLogoutForResponse(result.payload || {});
           if (hasAccessToken && isAuthRejection) {
             forceLogout(
               errorCode || "SESSION_INVALID",
               result.payload?.message ||
                 "Your session is no longer valid. Please login again.",
             );
-          } else if (!hasAccessToken) {
+          } else if (!hasAccessToken && isAuthRejection) {
             // Onboarding token expired/invalid — clear silently and let user re-login
             dispatch(clearSellerOnboarding());
           }
           // Network error with a stored access token: proceed to dashboard and let
           // the per-request interceptors handle token refresh/expiry normally.
-          if (isAuthRejection) return;
+          if (hasAccessToken && isAuthRejection) return;
         }
 
         // After a successful status fetch, redirect sellers who still need onboarding

@@ -139,6 +139,8 @@ export const getAuthErrorMessage = (
 export const shouldForceLogoutForResponse = (errorOrResponse = {}) => {
   const status = errorOrResponse?.response?.status || errorOrResponse?.status;
   const code = getAuthErrorCode(errorOrResponse);
+  // A temporary outage does not invalidate a saved session.
+  if (code === "BACKEND_UNREACHABLE" || status >= 500) return false;
   return FORCE_LOGOUT_CODES.has(code) || status === 401;
 };
 

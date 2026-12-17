@@ -13,7 +13,7 @@ export const validateIdentityDocumentText = (text, field, { panNumber = '', aadh
     if (!closeEnough) throw new Error('PAN card number does not match the PAN entered in the form.');
     return;
   }
-  const authority = /AADHAAR|AADHAR|UIDAI|UNIQUE\s*IDENTIFICATION/.test(normalized) || compact.includes('GOVERNMENTOFINDIA');
+  const authority = /AADHAAR|AADHAR|UIDAI|UNIQUE\s*IDENTIFICATION/.test(normalized) || /GOV(?:ERNMENT|T)OFINDIA/.test(compact);
   const number = String(aadhaarNumber).replace(/\D/g, '');
   const numericText = normalized.replace(/[ \t-]/g, '');
   const visibleNumbers = Array.from(normalized.matchAll(/(?<!\d)([2-9]\d{3})[ \t-]?(\d{4})[ \t-]?(\d{4})(?!\d)/g), match => match[1] + match[2] + match[3]);

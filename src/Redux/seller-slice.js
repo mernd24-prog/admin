@@ -2,6 +2,7 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { apiRequest } from "../_helpers/apiConfig";
 import { ENDPOINTS } from "../_helpers/endpoints";
 import { setSelectedSellerOrganizationId } from "../_helpers/sellerOrganizationContext";
+import { getStoredAccessToken } from "../_helpers/authSession";
 
 const ONBOARDING_TOKEN_KEY = "sellerOnboardingToken";
 const ONBOARDING_USER_KEY = "sellerOnboardingUser";
@@ -41,6 +42,7 @@ const normalizeError = (error, fallback) => {
     apiError?.details,
   ].find(Array.isArray) || [];
   return {
+    status: error?.response?.status || apiError?.status,
     code: apiError?.code || apiError?.error?.code || null,
     message: apiError?.error?.message || apiError?.message || fallback,
     details,
@@ -254,7 +256,7 @@ export const fetchAuthStatus = createAsyncThunk(
   async (payload = {}, { rejectWithValue }) => {
     try {
       const onboardingToken = localStorage.getItem(ONBOARDING_TOKEN_KEY);
-      const accessToken = localStorage.getItem("accessToken");
+      const accessToken = getStoredAccessToken();
       const token = payload?.token || onboardingToken || accessToken;
       if (!token) {
         return null;
