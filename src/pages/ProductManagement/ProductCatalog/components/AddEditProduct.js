@@ -47,6 +47,7 @@ import {
   FiCheckCircle,
   FiInfo,
   FiFileText,
+  FiMenu,
 } from "react-icons/fi";
 import { toast } from "sonner";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -438,6 +439,7 @@ export default function ProductManagementUI() {
   }, [formData?.seo]);
   const [commonImageUrl, setCommonImageUrl] = useState("");
   const [commonImagesUploading, setCommonImagesUploading] = useState(false);
+  const commonImageDragIndex = useRef(null);
   const [variantBuilderBusy, setVariantBuilderBusy] = useState(false);
   const [catalogBusy, setCatalogBusy] = useState(false);
   const [productVideoUploading, setProductVideoUploading] = useState(false);
@@ -3434,6 +3436,25 @@ export default function ProductManagementUI() {
     }));
   };
 
+  const handleCommonImageDragStart = (event, imageIndex) => {
+    commonImageDragIndex.current = imageIndex;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", String(imageIndex));
+  };
+
+  const handleCommonImageDrop = (event, targetIndex) => {
+    event.preventDefault();
+    const sourceIndex = commonImageDragIndex.current;
+    commonImageDragIndex.current = null;
+    if (sourceIndex == null || sourceIndex === targetIndex) return;
+    setFormData((previous) => {
+      const images = [...(previous.commonImages || [])];
+      const [image] = images.splice(sourceIndex, 1);
+      images.splice(targetIndex, 0, image);
+      return { ...previous, commonImages: images };
+    });
+  };
+
   const uploadProductVideo = async (file) => {
     if (!file) return;
 
@@ -3809,7 +3830,13 @@ export default function ProductManagementUI() {
                   {(formData.commonImages || []).map((image, imageIndex) => (
                     <div
                       key={`${image}-${imageIndex}`}
-                      className="group relative aspect-square w-full overflow-hidden rounded-lg border border-[var(--admin-field-line)] bg-[var(--admin-field)]"
+                      draggable
+                      onDragStart={(event) => handleCommonImageDragStart(event, imageIndex)}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={(event) => handleCommonImageDrop(event, imageIndex)}
+                      onDragEnd={() => { commonImageDragIndex.current = null; }}
+                      title="Drag to reorder images"
+                      className="group relative aspect-square w-full cursor-grab overflow-hidden rounded-lg border border-[var(--admin-field-line)] bg-[var(--admin-field)] active:cursor-grabbing"
                     >
                       <img
                         src={image}
@@ -3821,6 +3848,9 @@ export default function ProductManagementUI() {
                           Cover
                         </span>
                       )}
+                      <span className="absolute left-1 top-1 rounded bg-black/60 p-1 text-white opacity-0 transition group-hover:opacity-100" aria-hidden="true">
+                        <FiMenu size={12} />
+                      </span>
                       <button
                         type="button"
                         onClick={() => removeCommonProductImage(imageIndex)}
