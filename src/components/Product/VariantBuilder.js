@@ -143,6 +143,7 @@ const VariantBuilder = ({
   const optionSearchRef = useRef(null);
   const dragOptionIdx = useRef(null);
   const dragVariantIdx = useRef(null);
+  const dragImage = useRef(null);
   const [bulkFieldErrors, setBulkFieldErrors] = useState({});
   const [touchedDescriptionFields, setTouchedDescriptionFields] = useState({});
   const touchDescriptionField = (idx, field) => {
@@ -494,6 +495,24 @@ const VariantBuilder = ({
       "images",
       variants[vIdx].images.filter((_, i) => i !== imgIdx),
     );
+
+  const handleImageDragStart = (event, vIdx, imgIdx) => {
+    dragImage.current = { vIdx, imgIdx };
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", String(imgIdx));
+  };
+
+  const handleImageDrop = (event, vIdx, targetIdx) => {
+    event.preventDefault();
+    const source = dragImage.current;
+    dragImage.current = null;
+    if (!source || source.vIdx !== vIdx || source.imgIdx === targetIdx) return;
+
+    const images = [...(variants[vIdx]?.images || [])];
+    const [image] = images.splice(source.imgIdx, 1);
+    images.splice(targetIdx, 0, image);
+    updateVariant(vIdx, "images", images);
+  };
 
   const handleVariantDragStart = (idx) => {
     dragVariantIdx.current = idx;
@@ -1784,7 +1803,13 @@ const VariantBuilder = ({
                         {(variant.images || []).map((img, imgIdx) => (
                           <div
                             key={imgIdx}
-                            className="relative w-16 h-16 rounded-lg border border-gray-200 overflow-hidden group flex-shrink-0 bg-gray-100"
+                            draggable
+                            onDragStart={(event) => handleImageDragStart(event, idx, imgIdx)}
+                            onDragOver={(event) => event.preventDefault()}
+                            onDrop={(event) => handleImageDrop(event, idx, imgIdx)}
+                            onDragEnd={() => { dragImage.current = null; }}
+                            className="relative w-16 h-16 rounded-lg border border-gray-200 overflow-hidden group flex-shrink-0 bg-gray-100 cursor-grab active:cursor-grabbing"
+                            title="Drag to reorder images"
                           >
                             <img
                               src={img}
@@ -1801,6 +1826,10 @@ const VariantBuilder = ({
                                 Cover
                               </div>
                             )}
+
+                            <span className="absolute top-0.5 left-0.5 rounded bg-black/55 p-0.5 text-white opacity-0 group-hover:opacity-100" aria-hidden="true">
+                              <MdDragIndicator size={12} />
+                            </span>
 
                             <button
                               type="button"
