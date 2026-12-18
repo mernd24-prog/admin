@@ -347,7 +347,7 @@ const SellerHelpSupport = React.lazy(
 
 const getInitialSidebarState = () => {
   if (typeof window === "undefined") return true;
-  return window.matchMedia("(min-width: 1024px)").matches;
+  return window.matchMedia("(min-width: 768px)").matches;
 };
 
 const normalizeRoutePattern = (routePath = "") => {
@@ -388,10 +388,24 @@ function Layout() {
   const adminCoreSelector = useSelector((state) => state.adminCore);
   const [hasPermanentOpen, setHasPermanentOpen] = useState(() => {
     if (typeof window === "undefined") return getInitialSidebarState();
-    return window.matchMedia("(min-width: 1024px)").matches
+    return window.matchMedia("(min-width: 768px)").matches
       ? true
       : getInitialSidebarState();
   });
+
+  useEffect(() => {
+    const mediumBreakpoint = window.matchMedia("(min-width: 768px)");
+    const syncSidebarToBreakpoint = (event) => {
+      setNavbarOpen(event.matches);
+      setIsExpanded(event.matches);
+      setHasPermanentOpen(event.matches);
+    };
+
+    mediumBreakpoint.addEventListener("change", syncSidebarToBreakpoint);
+    return () => {
+      mediumBreakpoint.removeEventListener("change", syncSidebarToBreakpoint);
+    };
+  }, []);
 
   useEffect(() => {
     setSocket(socketConnection());
