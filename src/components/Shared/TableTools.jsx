@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from "react";
-import { MdFileUpload } from "react-icons/md";
-import { Upload } from "lucide-react";
+import { MdFileDownload } from "react-icons/md";
+import { Download, Upload } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import PermissionGuard from "../Atoms/PermissionGuard/PermissionGuard";
@@ -255,7 +255,7 @@ export const ImportButton = ({
           onClick={handleImportClick}
           disabled={loading || importing}
         >
-          <MdFileUpload aria-hidden="true" size={17} />
+          <Download aria-hidden="true" size={17} />
           {loading || importing ? "Importing..." : label}
         </button>
       </>

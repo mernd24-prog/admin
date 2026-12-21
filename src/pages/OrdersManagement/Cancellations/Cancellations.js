@@ -603,7 +603,7 @@ const Cancellations = () => {
     if (!rejectRequest.item) return;
     const reasonLength = rejectRequest.reason.trim().length;
     setRejectReasonTouched(true);
-    if (reasonLength < 3 || rejectRequest.reason.length > 3000) {
+    if (reasonLength < 3 || rejectRequest.reason.length > 1000) {
       return;
     }
     try {
@@ -1532,7 +1532,7 @@ const Cancellations = () => {
                 rows={4}
                 value={rejectRequest.reason}
                 required
-                limitMessage="Reason must be 3000 characters or fewer."
+                limitMessage="Reason must be 1000 characters or fewer."
                 minLength={3}
                 onChange={(event) =>
                   setRejectRequest((previous) => ({
@@ -1540,7 +1540,7 @@ const Cancellations = () => {
                     reason: event.target.value,
                   }))
                 }
-                maxLength={3000}
+                maxLength={1000}
                 onBlur={() => setRejectReasonTouched(true)}
                 error={
                   rejectReasonTouched && !rejectRequest.reason.trim()
@@ -1548,8 +1548,8 @@ const Cancellations = () => {
                     : rejectReasonTouched &&
                         rejectRequest.reason.trim().length < 3
                       ? "Enter at least 3 characters."
-                      : rejectReasonTouched && rejectRequest.reason.length > 3000
-                        ? "Reason must be 3000 characters or fewer."
+                      : rejectReasonTouched && rejectRequest.reason.length > 1000
+                        ? "Reason must be 1000 characters or fewer."
                         : ""
                 }
                 showLengthCount
