@@ -428,6 +428,9 @@ export const toVendorStatusBody = (payload = {}) => ({
 export const toKycReviewBody = (payload = {}) => ({
   kycStatus: payload.kycStatus || payload.verificationStatus || payload.status,
   rejectionReason: payload.rejectionReason || null,
+  ...(payload.rejectedFields !== undefined
+    ? { rejectedFields: payload.rejectedFields }
+    : {}),
 });
 
 export const unsupportedThunk = (name, message) =>

@@ -36,11 +36,13 @@ const VerificationDecisionModal = ({
   referencePlaceholder = "",
   referenceOptions = {},
   rejectionValues = [],
+  rejectionFieldOptions = [],
 }) => {
   const [decision, setDecision] = useState(defaultDecision);
   const [rejectionReason, setRejectionReason] = useState("");
   const [note, setNote] = useState("");
   const [reference, setReference] = useState("");
+  const [rejectionFields, setRejectionFields] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -50,6 +52,7 @@ const VerificationDecisionModal = ({
       setRejectionReason("");
       setNote("");
       setReference("");
+      setRejectionFields([]);
       setError("");
     }
   }, [isOpen, defaultDecision]);
@@ -88,6 +91,10 @@ const VerificationDecisionModal = ({
       setError(`${rejectionLabel} is required`);
       return;
     }
+    if (needsReason && rejectionFieldOptions.length && !rejectionFields.length) {
+      setError("Select at least one rejected detail.");
+      return;
+    }
 
     setError("");
     setLoading(true);
@@ -96,6 +103,7 @@ const VerificationDecisionModal = ({
         decision,
         showNoteField ? note.trim() : needsReason ? rejectionReason.trim() : null,
         reference.trim(),
+        rejectionFields,
       );
       onClose();
     } catch (err) {
@@ -144,6 +152,26 @@ const VerificationDecisionModal = ({
 
         {needsReason && !showNoteField && (
           <div className="space-y-1">
+            {rejectionFieldOptions.length > 0 && (
+              <fieldset className="mb-3 space-y-2">
+                <legend className="text-sm font-medium text-gray-700">Select rejected details</legend>
+                {rejectionFieldOptions.map((option) => (
+                  <label key={option.value} className="flex items-center gap-2 text-sm text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={rejectionFields.includes(option.value)}
+                      onChange={(event) => {
+                        setRejectionFields((current) => event.target.checked
+                          ? [...current, option.value]
+                          : current.filter((value) => value !== option.value));
+                        setError("");
+                      }}
+                    />
+                    {option.label}
+                  </label>
+                ))}
+              </fieldset>
+            )}
             <label className="block text-sm font-medium text-gray-700">
               {rejectionLabel} <span className="text-red-500">*</span>
             </label>

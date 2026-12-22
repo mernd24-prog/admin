@@ -513,24 +513,37 @@ const StatusBadge = ({ value, status }) => {
   );
 };
 
-const isStageComplete = (status) =>
-  [
-    "active",
-    "approved",
-    "live",
-    "verified",
-    "ready",
-    "ready_for_go_live",
-  ].includes(String(status || "").toLowerCase());
+const normalizeStageStatus = (status) =>
+  String(status || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+
+const isStageComplete = (stage) => {
+  const status = normalizeStageStatus(stage?.status || stage?.value);
+  switch (stage?.key) {
+    // Onboarding is complete once the seller has submitted the details for review.
+    case "onboarding":
+      return ["under_review", "ready_for_go_live", "approved", "active", "live"].includes(status);
+    case "kyc":
+      return ["verified", "approved"].includes(status);
+    case "bank":
+      return ["verified", "approved"].includes(status);
+    case "go_live":
+      return status === "live";
+    default:
+      return ["active", "approved", "live", "verified", "ready", "ready_for_go_live"].includes(status);
+  }
+};
 
 const isStageRejected = (status) =>
   ["rejected", "blocked", "suspended"].includes(
-    String(status || "").toLowerCase(),
+    normalizeStageStatus(status),
   );
 
 const VerificationProgress = ({ stages = [] }) => {
   const completeCount = stages.filter((stage) =>
-    isStageComplete(stage.status || stage.value),
+    isStageComplete(stage),
   ).length;
   const progress =
     stages.length > 1 ? Math.round((completeCount / stages.length) * 100) : 0;
@@ -563,13 +576,11 @@ const VerificationProgress = ({ stages = [] }) => {
         <div className="relative grid min-w-[620px] grid-cols-4 sm:min-w-0">
           {stages.map((stage, index) => {
             const status = stage.status || stage.value;
-            const complete = isStageComplete(status);
+            const complete = isStageComplete(stage);
             const rejected = isStageRejected(status);
             const Icon = icons[index] || MdSettings;
 
-            const nextComplete = isStageComplete(
-              stages[index + 1]?.status || stages[index + 1]?.value,
-            );
+            const nextComplete = isStageComplete(stages[index + 1]);
 
             const badgeClass = complete
               ? "border-green-200 bg-green-100 text-green-700"
@@ -1492,12 +1503,13 @@ const UserDetails = () => {
   ]);
 
   // ── KYC review ────────────────────────────────────────────────────────────
-  const handleKycSubmit = async (decision, rejectionReason) => {
+  const handleKycSubmit = async (decision, rejectionReason, _reference, rejectedFields = []) => {
     const res = await dispatch(
       reviewSellerKyc({
         sellerId: id,
         verificationStatus: decision,
         rejectionReason,
+        rejectedFields: decision === "rejected" ? rejectedFields : [],
       }),
     ).unwrap();
     toast.success(res?.message || "KYC status updated");
@@ -1576,11 +1588,18 @@ const UserDetails = () => {
     organization,
     action,
     rejectionReason = null,
+    rejectedFields = [],
   ) => {
     const organizationId = organization?.id || organization?.organizationId;
     if (!organizationId) return;
 
     let payload = { ...action.payload };
+
+    if (action.id === "kyc_reject") {
+      await handleKycSubmit("rejected", rejectionReason, null, rejectedFields);
+      await loadSellerOrganizations();
+      return;
+    }
 
     if (action.id === "bank_approve") {
       const note = String(rejectionReason || "").trim();
@@ -1627,9 +1646,11 @@ const UserDetails = () => {
   const handleOrganizationDecisionSubmit = async (
     _decision,
     rejectionReason,
+    _reference,
+    rejectedFields = [],
   ) => {
     const { organization, action } = orgDecisionModal;
-    await submitOrganizationAction(organization, action, rejectionReason);
+    await submitOrganizationAction(organization, action, rejectionReason, rejectedFields);
   };
 
   // ── Profile save ──────────────────────────────────────────────────────────
@@ -1732,6 +1753,10 @@ const UserDetails = () => {
         defaultDecision={kycModal.defaultDecision}
         rejectionValue="rejected"
         rejectionLabel="KYC Rejection Reason"
+        rejectionFieldOptions={[
+          { value: "pan", label: "PAN number and PAN document" },
+          { value: "aadhaar", label: "Aadhaar number and Aadhaar documents" },
+        ]}
         submitText="Update KYC"
       />
 
@@ -1773,6 +1798,10 @@ const UserDetails = () => {
               ? "KYC Rejection Reason"
               : "Rejection Reason"
         }
+        rejectionFieldOptions={orgDecisionModal.action?.id === "kyc_reject" ? [
+          { value: "pan", label: "PAN number and PAN document" },
+          { value: "aadhaar", label: "Aadhaar number and Aadhaar documents" },
+        ] : []}
         submitText={orgDecisionModal.action?.label || "Submit"}
       />
 
@@ -2163,11 +2192,13 @@ const UserDetails = () => {
                   <VerificationProgress
                     stages={[
                       {
+                        key: "onboarding",
                         label: "Onboarding",
                         value:
                           onboarding.status || sellerProfile.onboardingStatus,
                       },
                       {
+                        key: "kyc",
                         label:
                           organizationSummary.total > 1 ? "Org KYC" : "KYC",
                         value:
@@ -2180,6 +2211,7 @@ const UserDetails = () => {
                             : kycStatus,
                       },
                       {
+                        key: "bank",
                         label:
                           organizationSummary.total > 1 ? "Org Bank" : "Bank",
                         value:
@@ -2192,6 +2224,7 @@ const UserDetails = () => {
                             : bankStatus,
                       },
                       {
+                        key: "go_live",
                         label: "Go Live",
                         value: goLiveLabel,
                         status: goLiveStatus,
