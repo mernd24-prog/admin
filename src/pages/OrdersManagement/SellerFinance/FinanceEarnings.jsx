@@ -36,7 +36,7 @@ import {
   unwrapFinance,
   useFinanceDateRange,
 } from "./financeUi";
-import { formatLabel } from "../../../utils/formatters";
+import { formatDateTime12Hour, formatLabel } from "../../../utils/formatters";
 
 export default function FinanceEarnings() {
   const dispatch = useDispatch();
@@ -310,14 +310,14 @@ export default function FinanceEarnings() {
         render: (_, row) => (
           <div className="text-xs">
             <span>
-              {financeDateTime(
+              {formatDateTime12Hour(
                 row.processedAt ||
                   row.processed_at ||
                   row.eligibleAt ||
                   row.eligible_at ||
                   row.returnWindowEndsAt ||
                   row.return_window_ends_at,
-              )}
+  )}
             </span>
           </div>
         ),
@@ -584,7 +584,7 @@ export default function FinanceEarnings() {
                 {/* YOUR EARNING */}
                 <div>
                   <span className="text-xs text-[var(--admin-muted)]">
-                    Net earning
+                    Net Earning
                   </span>
 
                   <strong className="mt-1 block text-base font-bold text-emerald-700">
@@ -613,11 +613,11 @@ export default function FinanceEarnings() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="rounded-lg border border-golden/45 p-3">
                 <span className="text-xs text-[var(--admin-muted)]">
-                  Next status date
+                  Next Status Date
                 </span>
 
                 <p className="mt-1 text-sm font-semibold">
-                  {financeDateTime(
+                  { formatDateTime12Hour(
                     detail.processedAt ||
                       detail.processed_at ||
                       detail.eligibleAt ||
