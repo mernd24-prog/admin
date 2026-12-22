@@ -1319,6 +1319,7 @@ const SellerOnboarding = () => {
   const documentPollingRef = useRef(new Map());
   const [documentJobs, setDocumentJobs] = useState({});
   const documentSelectionRef = useRef({});
+  const changedIdentityNumberRef = useRef({ pan: false, aadhaar: false });
   const [documentUploadStatus, setDocumentUploadStatus] = useState({});
 
   const [documentUrls, setDocumentUrls] = useState({
@@ -1545,13 +1546,16 @@ const SellerOnboarding = () => {
     setDocumentUrls((prev) => ({
       ...prev,
       panDocumentUrl:
-        prev.panDocumentUrl || organizationDocuments.panDocumentUrl || "",
+        prev.panDocumentUrl ||
+        (changedIdentityNumberRef.current.pan ? "" : organizationDocuments.panDocumentUrl || ""),
       gstCertificateUrl:
         prev.gstCertificateUrl || organizationDocuments.gstCertificateUrl || "",
       aadhaarFrontUrl:
-        prev.aadhaarFrontUrl || organizationDocuments.aadhaarFrontUrl || "",
+        prev.aadhaarFrontUrl ||
+        (changedIdentityNumberRef.current.aadhaar ? "" : organizationDocuments.aadhaarFrontUrl || ""),
       aadhaarBackUrl:
-        prev.aadhaarBackUrl || organizationDocuments.aadhaarBackUrl || "",
+        prev.aadhaarBackUrl ||
+        (changedIdentityNumberRef.current.aadhaar ? "" : organizationDocuments.aadhaarBackUrl || ""),
       addressProofUrl:
         prev.addressProofUrl || organizationDocuments.addressProofUrl || "",
       udyogAadhaarDocumentUrl:
@@ -1787,13 +1791,16 @@ const SellerOnboarding = () => {
         setDocumentUrls((prev) => ({
           ...prev,
           panDocumentUrl:
-            prev.panDocumentUrl || kycDocuments?.panDocumentUrl || "",
+            prev.panDocumentUrl ||
+            (changedIdentityNumberRef.current.pan ? "" : kycDocuments?.panDocumentUrl || ""),
           gstCertificateUrl:
             prev.gstCertificateUrl || kycDocuments?.gstCertificateUrl || "",
           aadhaarFrontUrl:
-            prev.aadhaarFrontUrl || kycDocuments?.aadhaarFrontUrl || "",
+            prev.aadhaarFrontUrl ||
+            (changedIdentityNumberRef.current.aadhaar ? "" : kycDocuments?.aadhaarFrontUrl || ""),
           aadhaarBackUrl:
-            prev.aadhaarBackUrl || kycDocuments?.aadhaarBackUrl || "",
+            prev.aadhaarBackUrl ||
+            (changedIdentityNumberRef.current.aadhaar ? "" : kycDocuments?.aadhaarBackUrl || ""),
           addressProofUrl:
             prev.addressProofUrl || kycDocuments?.addressProofUrl || "",
           udyogAadhaarDocumentUrl:
@@ -2020,12 +2027,17 @@ const SellerOnboarding = () => {
     );
     setDocumentUrls((prev) => ({
       ...prev,
-      panDocumentUrl: prev.panDocumentUrl || kycDocuments?.panDocumentUrl || "",
+      panDocumentUrl:
+        prev.panDocumentUrl ||
+        (changedIdentityNumberRef.current.pan ? "" : kycDocuments?.panDocumentUrl || ""),
       gstCertificateUrl:
         prev.gstCertificateUrl || kycDocuments?.gstCertificateUrl || "",
       aadhaarFrontUrl:
-        prev.aadhaarFrontUrl || kycDocuments?.aadhaarFrontUrl || "",
-      aadhaarBackUrl: prev.aadhaarBackUrl || kycDocuments?.aadhaarBackUrl || "",
+        prev.aadhaarFrontUrl ||
+        (changedIdentityNumberRef.current.aadhaar ? "" : kycDocuments?.aadhaarFrontUrl || ""),
+      aadhaarBackUrl:
+        prev.aadhaarBackUrl ||
+        (changedIdentityNumberRef.current.aadhaar ? "" : kycDocuments?.aadhaarBackUrl || ""),
       addressProofUrl:
         prev.addressProofUrl || kycDocuments?.addressProofUrl || "",
       udyogAadhaarDocumentUrl:
@@ -2846,6 +2858,8 @@ const SellerOnboarding = () => {
       normalized = onlyNameCharacters(value, FULL_NAME_MAX_LENGTH);
     }
     if ((name === "panNumber" || name === "aadhaarNumber") && normalized !== kycForm[name]) {
+      if (name === "panNumber") changedIdentityNumberRef.current.pan = true;
+      if (name === "aadhaarNumber") changedIdentityNumberRef.current.aadhaar = true;
       const fields = name === "panNumber"
         ? [["panDocumentFile", "panDocumentUrl"]]
         : [["aadhaarFrontFile", "aadhaarFrontUrl"], ["aadhaarBackFile", "aadhaarBackUrl"]];
