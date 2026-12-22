@@ -1221,13 +1221,14 @@ const BankProofGuidanceModal = ({ open, onClose }) => {
   );
 };
 
-const OnboardingPageLoader = ({ visible }) => {
+const OnboardingPageLoader = ({ visible, message = "Saving your details..." }) => {
   if (!visible) return null;
 
   return (
     <div className="fixed bottom-0 left-0 right-0 top-[64px] z-20 flex items-center justify-center bg-white/60 backdrop-blur-[1px] lg:left-[350px] lg:top-[75px]">
-      <div className="flex flex-col items-center gap-3   ">
+      <div className="flex flex-col items-center gap-3 rounded-lg bg-white/90 px-6 py-5 shadow-sm">
         <span className="h-10 w-10 animate-spin rounded-full border-4 border-[#eadfcb] border-t-[#082f91]" />
+        <p className="text-sm font-medium text-[#082f91]">{message}</p>
       </div>
     </div>
   );
@@ -1249,6 +1250,7 @@ const SellerOnboarding = () => {
       : null;
 
   const [pageLoading, setPageLoading] = useState(false);
+  const [pageLoadingMessage, setPageLoadingMessage] = useState("Saving your details...");
   const [kycSubmittedApi, setKycSubmittedApi] = useState(false);
   const [requiresKycRefresh, setRequiresKycRefresh] = useState(false);
   const [kycErrors, setKycErrors] = useState({});
@@ -3937,32 +3939,45 @@ const SellerOnboarding = () => {
   const submitKycStep = async (event) => {
     event.preventDefault();
     if (!validateKyc()) return;
-    if (kycSavePromiseRef.current) {
-      setStep(2);
-      return;
+    setPageLoadingMessage("Submitting KYC and loading business details...");
+    setPageLoading(true);
+    try {
+      let save = kycSavePromiseRef.current;
+      if (!save) {
+        setProfileForm((prev) => ({
+          ...prev,
+          gstNumber: prev.gstNumber || kycForm.gstNumber,
+        }));
+        save = (async () => {
+          try {
+            const localIdentityOk = await runIdentityLocalPrechecks();
+            if (!localIdentityOk) return false;
+            const kycPayload = await buildKycPayload();
+            const kycResponse = await dispatch(submitSellerKyc(kycPayload)).unwrap();
+            const uploadedDocuments = unwrapKycDocuments(kycResponse);
+            if (Object.keys(uploadedDocuments).length) {
+              setDocumentUrls((prev) => ({ ...prev, ...uploadedDocuments }));
+            }
+            setKycSubmittedApi(true);
+            setRequiresKycRefresh(false);
+            await dispatch(
+              fetchAuthStatus({ token: onboardingToken, force: true }),
+            );
+            return true;
+          } catch (error) {
+            handleOnboardingError(error, "Unable to submit KYC details", 1);
+            return false;
+          } finally {
+            kycSavePromiseRef.current = null;
+          }
+        })();
+        kycSavePromiseRef.current = save;
+      }
+
+      if (await save) setStep(2);
+    } finally {
+      setPageLoading(false);
     }
-    setProfileForm(prev => ({ ...prev, gstNumber: prev.gstNumber || kycForm.gstNumber }));
-    const save = (async () => {
-      try {
-        const localIdentityOk = await runIdentityLocalPrechecks();
-        if (!localIdentityOk) { setStep(1); return false; }
-        const kycPayload = await buildKycPayload();
-        const kycResponse = await dispatch(submitSellerKyc(kycPayload)).unwrap();
-        const uploadedDocuments = unwrapKycDocuments(kycResponse);
-        if (Object.keys(uploadedDocuments).length) {
-          setDocumentUrls(prev => ({ ...prev, ...uploadedDocuments }));
-        }
-        setKycSubmittedApi(true);
-        setRequiresKycRefresh(false);
-        dispatch(fetchAuthStatus({ token: onboardingToken, force: true }));
-        return true;
-      } catch (error) {
-        handleOnboardingError(error, "Unable to submit KYC details", 1);
-        return false;
-      } finally { kycSavePromiseRef.current = null; }
-    })();
-    kycSavePromiseRef.current = save;
-    setStep(2);
   };
 
   const submitBusinessStep = async (event) => {
@@ -3972,6 +3987,7 @@ const SellerOnboarding = () => {
       return;
     }
     try {
+      setPageLoadingMessage("Saving business details...");
       setPageLoading(true);
       // Wait for the initial background KYC save, then validate the current
       // identity/business payload before allowing the seller to reach Bank Details.
@@ -4099,6 +4115,7 @@ const SellerOnboarding = () => {
       return;
     }
     try {
+      setPageLoadingMessage("Saving bank details and proof...");
       setPageLoading(true);
       if (kycForm.bankProofFile) {
         const kycPayload = await buildKycPayload({
@@ -4195,6 +4212,7 @@ const SellerOnboarding = () => {
       Boolean(kycForm.bankProofFile) ||
       Boolean(kycForm.addressProofFile);
     try {
+      setPageLoadingMessage("Submitting your onboarding for review...");
       setPageLoading(true);
       const localIdentityOk = await runIdentityLocalPrechecks();
       if (!localIdentityOk) return;
@@ -4316,7 +4334,10 @@ const SellerOnboarding = () => {
           document.body,
         )}
       <div className="relative min-h-[calc(100vh-96px)]">
-        <OnboardingPageLoader visible={isOnboardingLoading} />
+        <OnboardingPageLoader
+          visible={isOnboardingLoading}
+          message={pageLoadingMessage}
+        />
         <OnboardingScreen step={step}>
           {step === 0 && (
             <div className={ONBOARDING_CARD_CLASS}>
