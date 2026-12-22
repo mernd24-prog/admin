@@ -17,6 +17,7 @@ import {
   sellerFinanceStatus,
   shortReference,
 } from "./financeUi";
+import { formatDateTime12Hour } from "../../../utils/formatters";
 
 export default function FinanceStatements() {
   const dispatch = useDispatch();
@@ -116,7 +117,7 @@ export default function FinanceStatements() {
         key: "period",
         label: "Statement period",
         render: (_, row) =>
-          `${financeDateTime(row.period_start || row.periodStart || row.created_at)} – ${financeDateTime(row.period_end || row.periodEnd || row.settlement_date || row.settlementDate)}`,
+          `${formatDateTime12Hour(row.period_start || row.periodStart || row.created_at)} – ${formatDateTime12Hour(row.period_end || row.periodEnd || row.settlement_date || row.settlementDate)}`,
       },
       {
         key: "reference",
@@ -161,7 +162,7 @@ export default function FinanceStatements() {
         key: "generated",
         label: "Generated on",
         render: (_, row) =>
-          financeDateTime(
+          formatDateTime12Hour(
             row.settlement_date || row.settlementDate || row.created_at,
           ),
       },

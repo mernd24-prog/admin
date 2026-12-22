@@ -614,6 +614,7 @@ const ShipmentTracking = () => {
   }, [filters.sellerId, filters.organizationId, setFilter]);
   const [detailModal, setDetailModal] = useState(false);
   const [selectedShipment, setSelectedShipment] = useState(null);
+  const [expandedTrackingNotes, setExpandedTrackingNotes] = useState({});
   const [trackingAction, setTrackingAction] = useState({
     status: "in_transit",
     note: "",
@@ -1832,9 +1833,15 @@ const ShipmentTracking = () => {
             </div>
 
             <div className="mt-4">
-              {(selectedShipment?.trackingEvents || []).map((event) => (
+              {(selectedShipment?.trackingEvents || []).map((event, index) => {
+                const eventKey = event.id || `${event.event_time || "event"}-${index}`;
+                const note = event.note ? formatLabel(event.note) : "";
+                const isLongNote = note.length > 180;
+                const isExpanded = Boolean(expandedTrackingNotes[eventKey]);
+
+                return (
                 <div
-                  key={event.id}
+                  key={eventKey}
                   className="relative ml-2 border-l-2 border-blue-100 pb-5 pl-6 last:border-transparent last:pb-0"
                 >
                   <span className="absolute -left-[7px] top-1 h-3 w-3 rounded-full border-2 border-white bg-blue-500 ring-2 ring-blue-100" />
@@ -1867,9 +1874,29 @@ const ShipmentTracking = () => {
                   )}
 
                   {event.note && (
-                    <div className="mt-1 whitespace-pre-wrap text-xs text-gray-600">
-                      <span className="font-semibold">Note:</span>{" "}
-                      {formatLabel(event.note)}
+                    <div className="mt-1 text-xs text-gray-600">
+                      <div
+                        className={`whitespace-pre-wrap ${
+                          isLongNote && !isExpanded ? "line-clamp-3" : ""
+                        }`}
+                      >
+                        <span className="font-semibold">Note:</span> {note}
+                      </div>
+                      {isLongNote && (
+                        <button
+                          type="button"
+                          className="mt-1 font-semibold text-blue-600 hover:text-blue-700"
+                          aria-expanded={isExpanded}
+                          onClick={() =>
+                            setExpandedTrackingNotes((current) => ({
+                              ...current,
+                              [eventKey]: !current[eventKey],
+                            }))
+                          }
+                        >
+                           {isExpanded ? "less" : "more"}
+                        </button>
+                      )}
                     </div>
                   )}
 
@@ -1884,7 +1911,8 @@ const ShipmentTracking = () => {
                       </div>
                     )}
                 </div>
-              ))}
+                );
+              })}
 
               {!selectedShipment?.trackingEvents?.length && (
                 <div className="rounded-xl bg-gray-50 px-4 py-6 text-center text-sm text-gray-500">
