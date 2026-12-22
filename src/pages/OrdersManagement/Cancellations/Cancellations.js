@@ -579,7 +579,7 @@ const Cancellations = () => {
     const approvalNoteLength = approveRequest.note.trim().length;
     setApproveNoteTouched(true);
     if (approvalNoteLength > 0 && approvalNoteLength < 3) return;
-    if (approvalNoteLength > 3000) return;
+    if (approveRequest.note.length > 1000) return;
     try {
       setActionLoading(true);
       await dispatch(
@@ -1446,8 +1446,8 @@ const Cancellations = () => {
                           note: event.target.value,
                         }))
                       }
-                      maxLength={3000}
-                      limitMessage="Note must be 3000 characters or fewer."
+                      maxLength={1000}
+                      limitMessage="Note must be 1000 characters or fewer."
                       onBlur={() => setApproveNoteTouched(true)}
                       error={
                         approveNoteTouched &&
@@ -1455,8 +1455,8 @@ const Cancellations = () => {
                         approveRequest.note.trim().length < 3
                           ? "Enter at least 3 characters, or leave the note blank."
                           : approveNoteTouched &&
-                              approveRequest.note.length > 3000
-                            ? "Note must be 3000 characters or fewer."
+                              approveRequest.note.length > 1000
+                            ? "Note must be 1000 characters or fewer."
                             : ""
                       }
                       showLengthCount
