@@ -111,7 +111,6 @@ const AmountCard = ({ label: cardLabel, value, tone = "default" }) => {
       "Seller-funded discount": MdLocalOffer,
       "Paid by customer": MdPayments,
       "Marketplace contribution": MdLocalOffer,
-     
     }[cardLabel] || MdReceiptLong;
 
   return (
@@ -188,11 +187,14 @@ const TaxInvoiceDetail = () => {
   const totalLineItems = Number(lineItemsPagination.total) || allItems.length;
   const isServerPaginated = Boolean(
     Number(lineItemsPagination.total) > allItems.length &&
-      Number(lineItemsPagination.limit || lineItemsPagination.pageSize),
+    Number(lineItemsPagination.limit || lineItemsPagination.pageSize),
   );
   const items = isServerPaginated
     ? allItems
-    : allItems.slice((list.page - 1) * list.pageSize, list.page * list.pageSize);
+    : allItems.slice(
+        (list.page - 1) * list.pageSize,
+        list.page * list.pageSize,
+      );
 
   const columns = useMemo(() => {
     const baseColumns = [
@@ -362,9 +364,9 @@ const TaxInvoiceDetail = () => {
     }
   };
 
-//   if (loading) {
-//   return <Loader />;
-// }
+  //   if (loading) {
+  //   return <Loader />;
+  // }
 
   return (
     <div className="space-y-6">
@@ -389,19 +391,19 @@ const TaxInvoiceDetail = () => {
             >
               <MdArrowBack aria-hidden="true" size={16} /> Back
             </button> */}
-          <button
-  type="button"
-  onClick={refreshInvoice}
-  disabled={loading}
-  className="admin-btn-secondary"
->
-  <MdRefresh
-    aria-hidden="true"
-    size={16}
-    className={loading ? "animate-spin" : ""}
-  />
-  {loading ? "Refreshing..." : "Refresh"}
-</button>
+            <button
+              type="button"
+              onClick={refreshInvoice}
+              disabled={loading}
+              className="admin-btn-secondary"
+            >
+              <MdRefresh
+                aria-hidden="true"
+                size={16}
+                className={loading ? "animate-spin" : ""}
+              />
+              {loading ? "Refreshing..." : "Refresh"}
+            </button>
             <button
               type="button"
               onClick={downloadInvoice}
@@ -521,8 +523,6 @@ const TaxInvoiceDetail = () => {
             value={money(amountMeta.marketplaceFundedDiscountAmount, currency)}
             tone="green"
           />
-
-        
         </ContentPanel>
       )}
       <ContentPanel
@@ -545,8 +545,8 @@ const TaxInvoiceDetail = () => {
       </ContentPanel>
 
       <ContentPanel
-        title="Line Items"
-        description="Detailed list of line items included in this invoice."
+        title="Invoice Breakdown"
+        description=""
         className="flex min-w-0 flex-col"
         bodyClassName="flex min-h-0 flex-1 flex-col p-0 [&>div]:flex-1"
       >
