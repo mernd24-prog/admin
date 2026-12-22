@@ -3604,6 +3604,8 @@ const Returns = () => {
                 label={action.type === "reject" ? "Reason" : "Close Reason"}
                 name="reason"
                 value={action.reason}
+                showLengthCount={true}
+                maxLength={250}
                 onChange={(event) => {
                   if (action.type === "close") {
                     closeReturnFormik.handleChange(event);

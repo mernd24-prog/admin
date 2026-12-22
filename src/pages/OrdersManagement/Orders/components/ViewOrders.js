@@ -2459,7 +2459,6 @@ const DetailStat = ({ label, value, icon, tone = "default" }) => {
 const ShipmentCard = ({
   shipment = {},
   seller,
-  onManage,
   onDownloadLabel,
   labelUnavailableReason = "",
 }) => {
@@ -2545,15 +2544,6 @@ const ShipmentCard = ({
               onClick={onDownloadLabel}
             >
               Download box label
-            </button>
-          )}
-          {onManage && (
-            <button
-              type="button"
-              className="rounded-md border border-[#2f6fed] bg-white px-3 py-1.5 text-xs font-semibold text-[#2f6fed] hover:bg-[#f3f6ff]"
-              onClick={onManage}
-            >
-              Manage Shipment
             </button>
           )}
         </div>
@@ -4585,7 +4575,6 @@ const OrderSummary = () => {
                         sellerName || "Seller"
                       );
                     })();
-
                     return (
                       <ShipmentCard
                         key={
@@ -4601,13 +4590,6 @@ const OrderSummary = () => {
                           shipment,
                         )}
                         onDownloadLabel={() => handleDownloadBoxLabel(shipment)}
-                        onManage={() =>
-                          navigate(
-                            `/app/shipment-tracking?orderId=${encodeURIComponent(
-                              orderId,
-                            )}`,
-                          )
-                        }
                       />
                     );
                   })}
