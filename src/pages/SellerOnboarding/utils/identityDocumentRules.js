@@ -7,10 +7,7 @@ export const validateIdentityDocumentText = (text, field, { panNumber = '', aadh
     if (!pans.length) throw new Error('PAN number could not be read. Upload a sharper PAN card image.');
     if (!heading) throw new Error('Upload the PAN card showing Income Tax Department or Government of India. Logos and unrelated images are not accepted.');
     const expected = panNumber.toUpperCase();
-    // OCR can misread one character on low-quality/vernacular cards. Keep the
-    // document heading and PAN structure checks, while allowing one OCR typo.
-    const closeEnough = pans.some(candidate => candidate.split('').reduce((count, char, index) => count + (char !== expected[index] ? 1 : 0), 0) <= 1);
-    if (!closeEnough) throw new Error('PAN card number does not match the PAN entered in the form.');
+    if (!pans.includes(expected)) throw new Error('PAN card number does not match the PAN entered in the form.');
     return;
   }
   const authority = /AADHAAR|AADHAR|UIDAI|UNIQUE\s*IDENTIFICATION/.test(normalized) || /GOV(?:ERNMENT|T)OFINDIA/.test(compact);

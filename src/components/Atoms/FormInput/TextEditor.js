@@ -1,8 +1,6 @@
 import React, { useMemo, useCallback, useRef, useEffect } from "react";
 import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
-import { toast } from "sonner";
-import { uploadFile } from "../../../_helpers/globalFunctions";
 
 const TOOLBAR_OPTIONS = [
   [{ header: [1, 2, 3, false] }],
@@ -11,7 +9,7 @@ const TOOLBAR_OPTIONS = [
   [{ list: "ordered" }, { list: "bullet" }],
   [{ indent: "-1" }, { indent: "+1" }],
   [{ align: [] }],
-  ["link", "image"],
+  ["link"],
   ["clean"],
 ];
 
@@ -28,7 +26,6 @@ const FORMATS = [
   "indent",
   "align",
   "link",
-  "image",
 ];
 
 const getPlainText = (html = "") => {
@@ -83,38 +80,7 @@ export const TextEditor = React.memo(
 
     const modules = useMemo(
       () => ({
-        toolbar: {
-          container: TOOLBAR_OPTIONS,
-          handlers: {
-            image: function () {
-              const input = document.createElement("input");
-
-              input.type = "file";
-              input.accept = "image/jpeg,image/png,image/webp";
-              input.click();
-
-              input.onchange = async () => {
-                const file = input.files?.[0];
-                if (!file) return;
-
-                try {
-                  const url = await uploadFile(file, "CMS");
-                  const quill = quillRef.current?.getEditor();
-
-                  if (quill) {
-                    const range = quill.getSelection(true);
-                    if (!range) return;
-
-                    quill.insertEmbed(range.index, "image", url);
-                    quill.setSelection(range.index + 1);
-                  }
-                } catch {
-                  toast.error("Image upload failed");
-                }
-              };
-            },
-          },
-        },
+        toolbar: TOOLBAR_OPTIONS,
         clipboard: {
           matchVisual: false,
         },

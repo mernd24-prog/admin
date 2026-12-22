@@ -1,5 +1,6 @@
 import { waitForDocument } from "./utils/waitForDocument";
 import { prepareDocumentImage } from "./utils/prepareDocumentImage";
+import { validateIdentityDocument } from "./utils/validateIdentityDocument";
 import {
   routeOnboardingError,
   onboardingErrorField,
@@ -1332,6 +1333,30 @@ const SellerOnboarding = () => {
     udyogAadhaarDocumentUrl: "",
   });
 
+  const rejectedKycFieldsKey = JSON.stringify(
+    flowState?.sellerProfile?.kycRejectedFields || [],
+  );
+  useEffect(() => {
+    if (!draftLoaded || flowState?.kycStatus !== "rejected") return;
+    const rejectedFields = new Set(JSON.parse(rejectedKycFieldsKey));
+    setKycErrors((previous) => ({
+      ...previous,
+      ...(rejectedFields.has("pan")
+        ? {
+            panNumber: "Admin requested a corrected PAN number. Enter and verify it again.",
+            panDocumentFile: "Upload a corrected PAN document.",
+          }
+        : {}),
+      ...(rejectedFields.has("aadhaar")
+        ? {
+            aadhaarNumber: "Admin requested a corrected Aadhaar number.",
+            aadhaarFrontFile: "Upload a corrected Aadhaar front document.",
+            aadhaarBackFile: "Upload a corrected Aadhaar back document.",
+          }
+        : {}),
+    }));
+  }, [draftLoaded, flowState?.kycStatus, rejectedKycFieldsKey]);
+
   const [profileForm, setProfileForm] = useState({
     businessType: "",
     businessName: "",
@@ -1463,6 +1488,16 @@ const SellerOnboarding = () => {
     { parentId: businessCountryId, limit: 250 },
     { enabled: Boolean(businessCountryId) },
   );
+  const getStateDisplayName = (value) => {
+    const stateValue = String(value || "").trim();
+    if (!stateValue) return "";
+    const stateOption = [...pickupStates.options, ...businessStates.options].find(
+      (option) =>
+        String(option.id || "") === stateValue ||
+        String(option.value || "") === stateValue,
+    );
+    return stateOption?.label || stateValue;
+  };
   const registeredContact = useMemo(
     () => getRegistrationContact(seller?.onboardingUser, flowState),
     [flowState, seller?.onboardingUser],
@@ -1807,7 +1842,9 @@ const SellerOnboarding = () => {
             prev.udyogAadhaarDocumentUrl ||
             kycDocuments?.udyogAadhaarDocumentUrl ||
             "",
-          bankProofUrl: prev.bankProofUrl || kycDocuments?.bankProofUrl || "",
+          bankProofUrl: isBankRejected
+            ? ""
+            : prev.bankProofUrl || kycDocuments?.bankProofUrl || "",
         }));
         setKycForm((prev) => ({
           ...prev,
@@ -2044,7 +2081,9 @@ const SellerOnboarding = () => {
         prev.udyogAadhaarDocumentUrl ||
         kycDocuments?.udyogAadhaarDocumentUrl ||
         "",
-      bankProofUrl: prev.bankProofUrl || kycDocuments?.bankProofUrl || "",
+      bankProofUrl: isBankRejected
+        ? ""
+        : prev.bankProofUrl || kycDocuments?.bankProofUrl || "",
     }));
     setKycForm((prev) => ({
       ...prev,
@@ -2940,6 +2979,24 @@ const SellerOnboarding = () => {
     documentSelectionRef.current[fieldName] = file;
     setDocumentUploadStatus(prev => ({ ...prev, [fieldName]: "Preparing and uploading…" }));
     const pending = (async () => {
+      if (["panDocumentFile", "aadhaarFrontFile", "aadhaarBackFile"].includes(fieldName)) {
+        try {
+          await validateIdentityDocument(file, fieldName, {
+            panNumber: kycForm.panNumber.trim(),
+            aadhaarNumber: kycForm.aadhaarNumber.trim(),
+          });
+        } catch (validationError) {
+          const message = String(validationError?.message || "");
+          const panReadUncertain = fieldName === "panDocumentFile" &&
+            (/PAN number could not be read|Unable to read this document/i.test(message));
+          if (!panReadUncertain) throw validationError;
+          // Browser OCR is best-effort. Let backend OCR mark unclear PANs for
+          // manual review; a readable but mismatching PAN still fails here.
+        }
+        if (documentSelectionRef.current[fieldName] !== file) {
+          throw new Error("Document selection changed. Please retry.");
+        }
+      }
       const prepared = await prepareDocumentImage(file);
       if (documentSelectionRef.current[fieldName] !== file) throw new Error("Document selection changed. Please retry.");
       const payload = await readFileAsUploadPayload(prepared);
@@ -2962,6 +3019,7 @@ const SellerOnboarding = () => {
         documentReferencesRef.current.set(ready.url, ready.documentId);
         setDocumentUrls(prev => ({ ...prev, [urlKey]: ready.url }));
         setKycErrors(prev => ({ ...prev, [fieldName]: null }));
+        setDocumentUploadStatus(prev => ({ ...prev, [fieldName]: "" }));
       }
       return { documentId: ready.documentId };
     })().catch(error => {
@@ -5690,6 +5748,9 @@ const SellerOnboarding = () => {
                         profileForm.businessAddressPostalCode ||
                           profileForm.pickupPostalCode,
                       ]
+                        .map((value, index) =>
+                          index === 3 ? getStateDisplayName(value) : value,
+                        )
                         .filter(Boolean)
                         .join(", ")}
                     />
@@ -5774,7 +5835,7 @@ const SellerOnboarding = () => {
                     />
                     <ReviewInput
                       label="Pickup State"
-                      value={profileForm.pickupState}
+                      value={getStateDisplayName(profileForm.pickupState)}
                     />
                     <ReviewInput
                       label="Pickup Postal Code"
@@ -5786,7 +5847,7 @@ const SellerOnboarding = () => {
                         profileForm.pickupLine1,
                         profileForm.pickupLine2,
                         profileForm.pickupCity,
-                        profileForm.pickupState,
+                        getStateDisplayName(profileForm.pickupState),
                         profileForm.pickupPostalCode,
                       ]
                         .filter(Boolean)

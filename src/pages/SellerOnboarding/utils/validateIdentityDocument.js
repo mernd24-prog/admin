@@ -32,6 +32,7 @@ async function recognizeImage(file, field, identity) {
     // enlarged grayscale image as a text block, with the same validation.
     const url = URL.createObjectURL(file);
     const canvas = document.createElement('canvas');
+    let finalValidationError = validationError;
     try {
       const image = await new Promise((resolve, reject) => {
         const img = new Image();
@@ -48,10 +49,43 @@ async function recognizeImage(file, field, identity) {
       context.filter = 'grayscale(1) contrast(1.2)';
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       const retryText = await recognize(canvas, '6');
+      if (field === 'panDocumentFile') {
+        // The PAN line is small and commonly surrounded by bilingual text and
+        // a QR code. Read the central-left identity strip separately so OCR
+        // does not miss a number that is visible on the card.
+        const panCrop = document.createElement('canvas');
+        try {
+          panCrop.width = Math.round(canvas.width * 0.62);
+          panCrop.height = Math.round(canvas.height * 0.42);
+          panCrop.getContext('2d').drawImage(
+            canvas,
+            Math.round(canvas.width * 0.12),
+            Math.round(canvas.height * 0.32),
+            panCrop.width,
+            panCrop.height,
+            0,
+            0,
+            panCrop.width,
+            panCrop.height,
+          );
+          const panLineText = await recognize(panCrop, '7');
+          const focusedText = `${text}\n${retryText}\n${panLineText}`;
+          try {
+            validateIdentityDocumentText(focusedText, field, identity);
+            return focusedText;
+          } catch (panValidationError) {
+            finalValidationError = panValidationError;
+            throw panValidationError;
+          }
+        } finally {
+          panCrop.width = panCrop.height = 0;
+        }
+      }
       try {
         validateIdentityDocumentText(retryText, field, identity);
         return retryText;
       } catch (retryValidationError) {
+        finalValidationError = retryValidationError;
         if (field !== 'aadhaarFrontFile') throw retryValidationError;
       }
       // Photos, QR codes and bilingual text can confuse whole-card layout
@@ -80,7 +114,7 @@ async function recognizeImage(file, field, identity) {
     } catch (retryError) {
       // Preserve a specific validation error rather than hiding it behind a
       // generic read failure when the browser cannot prepare the retry.
-      throw validationError;
+      throw finalValidationError;
     } finally {
       URL.revokeObjectURL(url);
       canvas.width = canvas.height = 0;
