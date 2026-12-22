@@ -1,5 +1,6 @@
 import { waitForDocument } from "./utils/waitForDocument";
 import { prepareDocumentImage } from "./utils/prepareDocumentImage";
+import { validateIdentityDocument } from "./utils/validateIdentityDocument";
 import {
   routeOnboardingError,
   onboardingErrorField,
@@ -2940,6 +2941,15 @@ const SellerOnboarding = () => {
     documentSelectionRef.current[fieldName] = file;
     setDocumentUploadStatus(prev => ({ ...prev, [fieldName]: "Preparing and uploading…" }));
     const pending = (async () => {
+      if (["panDocumentFile", "aadhaarFrontFile", "aadhaarBackFile"].includes(fieldName)) {
+        await validateIdentityDocument(file, fieldName, {
+          panNumber: kycForm.panNumber.trim(),
+          aadhaarNumber: kycForm.aadhaarNumber.trim(),
+        });
+        if (documentSelectionRef.current[fieldName] !== file) {
+          throw new Error("Document selection changed. Please retry.");
+        }
+      }
       const prepared = await prepareDocumentImage(file);
       if (documentSelectionRef.current[fieldName] !== file) throw new Error("Document selection changed. Please retry.");
       const payload = await readFileAsUploadPayload(prepared);
