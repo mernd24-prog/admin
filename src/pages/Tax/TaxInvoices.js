@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -186,12 +186,13 @@ const TaxInvoices = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const orderId = searchParams.get("orderId") || "";
   const orderNumber = searchParams.get("orderNumber") || "";
-  const [searchText, setSearchText] = useState(orderNumber || orderId);
+  const routeSearch = searchParams.get("search") || "";
+  const initialSearch = routeSearch || orderNumber || orderId;
+  const [searchText, setSearchText] = useState(initialSearch);
+  const routeSearchKeyRef = useRef(
+    JSON.stringify([routeSearch, orderNumber, orderId]),
+  );
   const [exportLoading, setExportLoading] = useState(false);
-
-  useEffect(() => {
-    if (orderId) setSearchText(orderNumber || orderId);
-  }, [orderId, orderNumber]);
 
   const selector = useSelector((state) => state.adminCore);
   const payload = unwrapList(selector.taxInvoicesData);
@@ -207,11 +208,22 @@ const TaxInvoices = () => {
 
   const list = useListPage({
     defaultPageSize: 10,
+    defaultSearch: initialSearch,
     defaultSortKey: "issuedAt",
     defaultSortDir: "desc",
   });
 
   const { toQueryParams } = list;
+
+  useEffect(() => {
+    const routeSearchKey = JSON.stringify([routeSearch, orderNumber, orderId]);
+    if (routeSearchKeyRef.current === routeSearchKey) return;
+
+    routeSearchKeyRef.current = routeSearchKey;
+    const nextSearch = routeSearch || orderNumber || orderId;
+    setSearchText(nextSearch);
+    list.setSearch(nextSearch);
+  }, [routeSearch, orderNumber, orderId, list.setSearch]);
 
   const firstDefined = (...values) =>
     values.find(

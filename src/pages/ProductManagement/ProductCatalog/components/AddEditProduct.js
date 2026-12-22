@@ -1,5 +1,8 @@
 import { getStoredSpecialPrice } from "../../../../utils/productSpecialPrice";
-import { clearedShippingProfile, preserveShippingProfileSelection } from "../../../../utils/productShippingProfile";
+import {
+  clearedShippingProfile,
+  preserveShippingProfileSelection,
+} from "../../../../utils/productShippingProfile";
 /* eslint-disable react-hooks/exhaustive-deps */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setNestedObjectValues, useFormik } from "formik";
@@ -164,7 +167,10 @@ const getSessionUser = () => {
   }
 };
 
-export const resolveSellerContext = (user = {}, fallbackOrganizationId = "") => {
+export const resolveSellerContext = (
+  user = {},
+  fallbackOrganizationId = "",
+) => {
   const sellerId = String(
     user?.ownerSellerId ||
       user?.sellerId ||
@@ -203,7 +209,6 @@ const toOptionalNumber = (value) => {
   const number = Number(value);
   return Number.isFinite(number) ? number : undefined;
 };
-
 
 const normalizeVariantSortOrder = (value, fallbackIndex) => {
   if (value === null || value === undefined || value === "")
@@ -1230,7 +1235,11 @@ export default function ProductManagementUI() {
       nextOrganizationId &&
       String(formData?.organizationId || "") !== nextOrganizationId
     ) {
-      basicDetailsFormik.setFieldValue("organizationId", nextOrganizationId, false);
+      basicDetailsFormik.setFieldValue(
+        "organizationId",
+        nextOrganizationId,
+        false,
+      );
       setFormData((prev) => ({ ...prev, organizationId: nextOrganizationId }));
     }
   }, [
@@ -1456,26 +1465,42 @@ export default function ProductManagementUI() {
       if (isSellerPanelUser) {
         params.sellerId = sid;
         params.active = true;
-        if (formData?.organizationId) params.organizationId = formData.organizationId;
+        if (formData?.organizationId)
+          params.organizationId = formData.organizationId;
       }
-      requests.push((async () => {
-        const profiles = [];
-        let offset = 0;
-        while (!cancelled) {
-          const res = await dispatch(getShippingProfiles({ ...params, offset })).unwrap();
-          const data = res?.data?.data || res?.data || res?.normalized?.data || res || {};
-          const list = data.profiles || data.items || data.list || [];
-          profiles.push(...list);
-          offset += list.length;
-          if (!list.length || (data.total != null ? offset >= Number(data.total) : list.length < params.limit)) break;
-        }
-        return profiles.map((profile) => ({
-          value: profile.id || profile._id,
-          label: profile.name,
-          profile,
-          type: "profile",
-        }));
-      })().catch(() => []));
+      requests.push(
+        (async () => {
+          const profiles = [];
+          let offset = 0;
+          while (!cancelled) {
+            const res = await dispatch(
+              getShippingProfiles({ ...params, offset }),
+            ).unwrap();
+            const data =
+              res?.data?.data ||
+              res?.data ||
+              res?.normalized?.data ||
+              res ||
+              {};
+            const list = data.profiles || data.items || data.list || [];
+            profiles.push(...list);
+            offset += list.length;
+            if (
+              !list.length ||
+              (data.total != null
+                ? offset >= Number(data.total)
+                : list.length < params.limit)
+            )
+              break;
+          }
+          return profiles.map((profile) => ({
+            value: profile.id || profile._id,
+            label: profile.name,
+            profile,
+            type: "profile",
+          }));
+        })().catch(() => []),
+      );
     }
     requests.push(
       dispatch(
@@ -2610,88 +2635,91 @@ export default function ProductManagementUI() {
     const manualDeliveryPincodes = normalizePincodeList(
       getShippingPincodes(updatedFormData.shipping),
     );
-    const shipping = preserveShippingProfileSelection(compactObject(
-      selectedShippingProfile
-        ? {
-            shippingProfileId: updatedFormData.shipping?.shippingProfileId,
+    const shipping = preserveShippingProfileSelection(
+      compactObject(
+        selectedShippingProfile
+          ? {
+              shippingProfileId: updatedFormData.shipping?.shippingProfileId,
 
-            freeShipping: profileShippingCharge === 0,
-            additionalCost: profileShippingCharge,
-            shippingCharge: profileShippingCharge,
+              freeShipping: profileShippingCharge === 0,
+              additionalCost: profileShippingCharge,
+              shippingCharge: profileShippingCharge,
 
-            // Product pincodes extend profile coverage; charges and ETA stay on the profile.
-            serviceabilityMode: "all_pincodes",
-            allowPincodes: manualDeliveryPincodes,
-            serviceablePincodes: manualDeliveryPincodes,
-            regions: [],
-            states: [],
-            cities: [],
+              // Product pincodes extend profile coverage; charges and ETA stay on the profile.
+              serviceabilityMode: "all_pincodes",
+              allowPincodes: manualDeliveryPincodes,
+              serviceablePincodes: manualDeliveryPincodes,
+              regions: [],
+              states: [],
+              cities: [],
 
-            codAvailable: resolvedCodAvailable,
+              codAvailable: resolvedCodAvailable,
 
-            processingDays: profileEtaMin,
-            estimatedDaysMin: profileEtaMin,
-            estimatedDaysMax: profileEtaMax,
+              processingDays: profileEtaMin,
+              estimatedDaysMin: profileEtaMin,
+              estimatedDaysMax: profileEtaMax,
 
-            shippingMethod:
-              selectedShippingProfile.shippingMethod || "standard",
-          }
-        : {
-            ...(updatedFormData.shipping || {}),
-            serviceabilityMode: manualDeliveryPincodes.length
-              ? "allowlist"
-              : "all_pincodes",
+              shippingMethod:
+                selectedShippingProfile.shippingMethod || "standard",
+            }
+          : {
+              ...(updatedFormData.shipping || {}),
+              serviceabilityMode: manualDeliveryPincodes.length
+                ? "allowlist"
+                : "all_pincodes",
 
-            allowPincodes: manualDeliveryPincodes,
+              allowPincodes: manualDeliveryPincodes,
 
-            serviceablePincodes: manualDeliveryPincodes,
+              serviceablePincodes: manualDeliveryPincodes,
 
-            regions: [],
-            states: [],
-            cities: [],
+              regions: [],
+              states: [],
+              cities: [],
 
-            freeShipping: Boolean(updatedFormData.shipping?.freeShipping),
+              freeShipping: Boolean(updatedFormData.shipping?.freeShipping),
 
-            freeShippingMinOrder: toOptionalNumber(
-              updatedFormData.shipping?.freeShippingMinOrder,
-            ),
+              freeShippingMinOrder: toOptionalNumber(
+                updatedFormData.shipping?.freeShippingMinOrder,
+              ),
 
-            additionalCost: toOptionalNumber(
-              updatedFormData.shipping?.additionalCost,
-            ),
+              additionalCost: toOptionalNumber(
+                updatedFormData.shipping?.additionalCost,
+              ),
 
-            shippingCharge: toOptionalNumber(
-              updatedFormData.shipping?.shippingCharge,
-            ),
+              shippingCharge: toOptionalNumber(
+                updatedFormData.shipping?.shippingCharge,
+              ),
 
-            handlingCharge: toOptionalNumber(
-              updatedFormData.shipping?.handlingCharge,
-            ),
+              handlingCharge: toOptionalNumber(
+                updatedFormData.shipping?.handlingCharge,
+              ),
 
-            codAvailable: resolvedCodAvailable,
+              codAvailable: resolvedCodAvailable,
 
-            processingDays: toOptionalNumber(
-              updatedFormData.shipping?.processingDays,
-            ),
+              processingDays: toOptionalNumber(
+                updatedFormData.shipping?.processingDays,
+              ),
 
-            estimatedDaysMin: toOptionalNumber(
-              updatedFormData.shipping?.estimatedDaysMin,
-            ),
+              estimatedDaysMin: toOptionalNumber(
+                updatedFormData.shipping?.estimatedDaysMin,
+              ),
 
-            estimatedDaysMax: toOptionalNumber(
-              updatedFormData.shipping?.estimatedDaysMax,
-            ),
+              estimatedDaysMax: toOptionalNumber(
+                updatedFormData.shipping?.estimatedDaysMax,
+              ),
 
-            shippingProfileId:
-              updatedFormData.shipping?.shippingProfileId || null,
-            copiedFromShippingTemplateId:
-              updatedFormData.shipping?.copiedFromShippingTemplateId ||
-              undefined,
-            copiedFromShippingTemplateName:
-              updatedFormData.shipping?.copiedFromShippingTemplateName ||
-              undefined,
-          },
-    ), updatedFormData.shipping?.shippingProfileId);
+              shippingProfileId:
+                updatedFormData.shipping?.shippingProfileId || null,
+              copiedFromShippingTemplateId:
+                updatedFormData.shipping?.copiedFromShippingTemplateId ||
+                undefined,
+              copiedFromShippingTemplateName:
+                updatedFormData.shipping?.copiedFromShippingTemplateName ||
+                undefined,
+            },
+      ),
+      updatedFormData.shipping?.shippingProfileId,
+    );
 
     const productPayload = {
       sellerId: updatedFormData.sellerId,
@@ -3831,10 +3859,16 @@ export default function ProductManagementUI() {
                     <div
                       key={`${image}-${imageIndex}`}
                       draggable
-                      onDragStart={(event) => handleCommonImageDragStart(event, imageIndex)}
+                      onDragStart={(event) =>
+                        handleCommonImageDragStart(event, imageIndex)
+                      }
                       onDragOver={(event) => event.preventDefault()}
-                      onDrop={(event) => handleCommonImageDrop(event, imageIndex)}
-                      onDragEnd={() => { commonImageDragIndex.current = null; }}
+                      onDrop={(event) =>
+                        handleCommonImageDrop(event, imageIndex)
+                      }
+                      onDragEnd={() => {
+                        commonImageDragIndex.current = null;
+                      }}
                       title="Drag to reorder images"
                       className="group relative aspect-square w-full cursor-grab overflow-hidden rounded-lg border border-[var(--admin-field-line)] bg-[var(--admin-field)] active:cursor-grabbing"
                     >
@@ -3848,7 +3882,10 @@ export default function ProductManagementUI() {
                           Cover
                         </span>
                       )}
-                      <span className="absolute left-1 top-1 rounded bg-black/60 p-1 text-white opacity-0 transition group-hover:opacity-100" aria-hidden="true">
+                      <span
+                        className="absolute left-1 top-1 rounded bg-black/60 p-1 text-white opacity-0 transition group-hover:opacity-100"
+                        aria-hidden="true"
+                      >
                         <FiMenu size={12} />
                       </span>
                       <button
@@ -4057,9 +4094,19 @@ export default function ProductManagementUI() {
                   .filter((opt) => opt.type === "profile")
                   .map((opt) => ({
                     ...opt,
-                    isDisabled: opt.profile?.active === false ||
-                      Boolean(formData?.sellerId && String(opt.profile?.sellerId || "") !== String(formData.sellerId)) ||
-                      Boolean(formData?.organizationId && opt.profile?.organizationId && String(opt.profile.organizationId) !== String(formData.organizationId)),
+                    isDisabled:
+                      opt.profile?.active === false ||
+                      Boolean(
+                        formData?.sellerId &&
+                        String(opt.profile?.sellerId || "") !==
+                          String(formData.sellerId),
+                      ) ||
+                      Boolean(
+                        formData?.organizationId &&
+                        opt.profile?.organizationId &&
+                        String(opt.profile.organizationId) !==
+                          String(formData.organizationId),
+                      ),
                     value: String(
                       opt.value || opt.profile?._id || opt.profile?.id || "",
                     ),
@@ -4072,9 +4119,19 @@ export default function ProductManagementUI() {
                     .filter((opt) => opt.type === "profile")
                     .map((opt) => ({
                       ...opt,
-                    isDisabled: opt.profile?.active === false ||
-                      Boolean(formData?.sellerId && String(opt.profile?.sellerId || "") !== String(formData.sellerId)) ||
-                      Boolean(formData?.organizationId && opt.profile?.organizationId && String(opt.profile.organizationId) !== String(formData.organizationId)),
+                      isDisabled:
+                        opt.profile?.active === false ||
+                        Boolean(
+                          formData?.sellerId &&
+                          String(opt.profile?.sellerId || "") !==
+                            String(formData.sellerId),
+                        ) ||
+                        Boolean(
+                          formData?.organizationId &&
+                          opt.profile?.organizationId &&
+                          String(opt.profile.organizationId) !==
+                            String(formData.organizationId),
+                        ),
                       value: String(
                         opt.value || opt.profile?._id || opt.profile?.id || "",
                       ),
@@ -5009,8 +5066,8 @@ export default function ProductManagementUI() {
           {error.flow}
         </div>
       )}
-      <div className="flex flex-col gap-6 pb-8 lg:flex-row lg:items-start">
-        <div className="lg:w-44 flex-shrink-0 lg:sticky lg:top-24">
+      <div className="flex flex-col gap-6 pb-8 xl:flex-row xl:items-start">
+        <div className="hidden flex-shrink-0 2xl:sticky 2xl:top-24 2xl:block 2xl:w-44">
           <TabNavigation
             tabs={tabs}
             activeTab={activeTab}
@@ -5044,7 +5101,7 @@ export default function ProductManagementUI() {
             ))}
           </main>
         </div>
-        <div className="lg:w-64 xl:w-72 flex-shrink-0 lg:sticky lg:top-24 h-fit">
+        <div className="xl:w-64 xl:w-72 flex-shrink-0 md:sticky md:top-24 h-fit">
           <ProductSettingsPanel
             handleSaveSubmit={handleValidateAndSubmit}
             formData={formData}

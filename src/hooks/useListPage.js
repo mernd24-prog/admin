@@ -195,6 +195,7 @@ function reducer(state, action) {
 export function useListPage(opts = {}) {
   const {
     defaultPageSize = 20,
+    defaultSearch = "",
     defaultSortKey = "createdAt",
     defaultSortDir = "desc",
     defaultFilters = {},
@@ -205,6 +206,7 @@ export function useListPage(opts = {}) {
   const [state, dispatch] = useReducer(reducer, {
     ...DEFAULT_STATE,
     pageSize: defaultPageSize,
+    search: defaultSearch,
     sortKey: defaultSortKey,
     sortDir: defaultSortDir,
     filters: defaultFilters,
@@ -471,6 +473,7 @@ const setFilter = useCallback((key, value) => {
       type: "RESET",
       payload: {
         pageSize: defaultPageSize,
+        search: defaultSearch,
         sortKey: defaultSortKey,
         sortDir: defaultSortDir,
         filters: defaultFilters,
@@ -478,6 +481,7 @@ const setFilter = useCallback((key, value) => {
     });
   }, [
     defaultPageSize,
+    defaultSearch,
     defaultSortKey,
     defaultSortDir,
     defaultFilters,
