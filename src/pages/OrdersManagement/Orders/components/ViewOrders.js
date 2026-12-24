@@ -1691,7 +1691,9 @@ const buildSimpleItemPayoutRows = (
         pricing.shipping_reimbursement_amount,
         metadata.shippingReimbursementAmount,
         metadata.sellerDeliveryChargeAmount,
-        seller.shippingReimbursement * productShare,
+        item.shipping_amount != null
+          ? (seller.shippingReimbursement > 0 ? item.shipping_amount : 0)
+          : seller.shippingReimbursement * productShare,
       ),
     );
     const shippingDeduction = money(
@@ -1699,7 +1701,9 @@ const buildSimpleItemPayoutRows = (
         pricing.shippingDeductionAmount,
         pricing.shipping_deduction_amount,
         metadata.shippingDeductionAmount,
-        seller.shippingDeduction * productShare,
+        item.shipping_amount != null
+          ? (seller.shippingDeduction > 0 ? item.shipping_amount : 0)
+          : seller.shippingDeduction * productShare,
       ),
     );
     const discount = discountIncluded
@@ -2062,7 +2066,7 @@ const SimpleItemPayoutBreakup = ({ rows = [], finalTotal = 0 }) => (
                           ? "Returned/cancelled quantity reduced the seller shipping payout."
                           : "Shipping is still payable to seller as per policy."
                       }
-                      value={`${row.shippingReversal > 0 ? `${formatIndianNumber(row.shipping)} − ${formatIndianNumber(row.shippingReversal)} = ` : ""}${formatIndianNumber(row.netShipping || row.shipping)}`}
+                      value={`${row.shippingReversal > 0 ? `${formatIndianNumber(row.shipping)} − ${formatIndianNumber(row.shippingReversal)} = ` : ""}${formatIndianNumber(row.netShipping)}`}
                       tone="credit"
                       small
                     />
@@ -2075,7 +2079,7 @@ const SimpleItemPayoutBreakup = ({ rows = [], finalTotal = 0 }) => (
                           ? "Deduction is reduced for the returned/cancelled quantity."
                           : "Deduction remains as configured for this seller/order."
                       }
-                      value={`-${formatIndianNumber(row.netShippingDeduction || row.shippingDeduction)}`}
+                      value={`-${formatIndianNumber(row.netShippingDeduction)}`}
                       tone="warning"
                       small
                       className="mt-1"
