@@ -4980,7 +4980,7 @@ const ReferralCommerce = () => {
 
           <div>
             <FormInput
-              label={`Note${payoutAction?.action !== "paid" ? " *" : ""}`}
+              label="Note"
               type="textarea"
               rows={2}
               name="adminNote"
@@ -5001,8 +5001,14 @@ const ReferralCommerce = () => {
                   ? payoutPaymentFormik.handleBlur
                   : payoutDecisionFormik.handleBlur
               }
-              className="w-full min-h-[60px] resize-y !pt-5"
+              className="w-full min-h-[60px] resize-y"
               placeholder="Add an audit note"
+              minLength={3}
+              maxLength={500}
+              enforceMaxLength
+              showLengthCount
+              limitMessage="Admin note must be at most 500 characters"
+               required={payoutAction?.action !== "paid"}
             />
 
             {payoutAction?.action === "paid" &&
