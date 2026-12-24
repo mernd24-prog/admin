@@ -2353,6 +2353,8 @@ export default function ProductManagementUI() {
           category_id: selectedOption?.value || "",
           categoryId: selectedOption?.value || "",
           category: selectedOption?.categoryKey || selectedOption?.value || "",
+          categoryKey:
+            selectedOption?.categoryKey || selectedOption?.value || "",
           category_key:
             selectedOption?.categoryKey || selectedOption?.value || "",
           attributes: useManualAttributes ? prev.attributes || {} : {},

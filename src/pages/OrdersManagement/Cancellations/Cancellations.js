@@ -177,17 +177,23 @@ const RefundBreakdown = ({ record }) => {
       {[
         ["Item refund (after discounts, including item tax)", breakdown.items],
         ["Shipping refund", breakdown.shipping],
-        ["Platform fee refund (including applicable GST)", breakdown.platformFee],
+        [
+          "Platform fee refund (including applicable GST)",
+          breakdown.platformFee,
+        ],
         ["Wallet refund", breakdown.wallet],
         ["Payment / manual refund", breakdown.provider],
       ].map(([label, value]) => (
         <div key={label} className="flex justify-between gap-4">
           <span className="text-gray-500">{label}</span>
-          <span className="font-medium text-gray-900">{value === null ? "Not recorded" : money(value)}</span>
+          <span className="font-medium text-gray-900">
+            {value === null ? "Not recorded" : money(value)}
+          </span>
         </div>
       ))}
       <p className="pt-1 text-gray-500">
-        Wallet and payment amounts show how the total is returned. Completion is shown in Refund Status.
+        Wallet and payment amounts show how the total is returned. Completion is
+        shown in Refund Status.
       </p>
     </div>
   );
@@ -486,19 +492,26 @@ const Cancellations = () => {
     }
   }, [isSeller, retryConfirm, dispatch, fetchCancellations]);
 
-  const handleSyncRefund = useCallback(async (row) => {
-    if (isSeller || actionLoading) return;
-    try {
-      setActionLoading(true);
-      await apiRequest("POST", ENDPOINTS.cancellations.syncRefund(row._id || row.id), {});
-      toast.success("Refund status checked with Razorpay");
-      await fetchCancellations();
-    } catch (err) {
-      toast.error(err?.message || "Unable to check refund status");
-    } finally {
-      setActionLoading(false);
-    }
-  }, [isSeller, actionLoading, fetchCancellations]);
+  const handleSyncRefund = useCallback(
+    async (row) => {
+      if (isSeller || actionLoading) return;
+      try {
+        setActionLoading(true);
+        await apiRequest(
+          "POST",
+          ENDPOINTS.cancellations.syncRefund(row._id || row.id),
+          {},
+        );
+        toast.success("Refund status checked with Razorpay");
+        await fetchCancellations();
+      } catch (err) {
+        toast.error(err?.message || "Unable to check refund status");
+      } finally {
+        setActionLoading(false);
+      }
+    },
+    [isSeller, actionLoading, fetchCancellations],
+  );
 
   const handleManualRefund = useCallback(async () => {
     if (isSeller) {
@@ -507,25 +520,36 @@ const Cancellations = () => {
     }
     const { item, referenceId, proofUrl, note } = manualRefund;
     if (!item) return;
-    if (item.providerRefundId || item.provider_refund_id || item.metadata?.refundSubmissionUncertain || ["queued", "submitting"].includes(item.metadata?.refundSubmissionState)) {
-      toast.error("An existing refund must be reconciled before recording a manual transfer.");
+    if (
+      item.providerRefundId ||
+      item.provider_refund_id ||
+      item.metadata?.refundSubmissionUncertain ||
+      ["queued", "submitting"].includes(item.metadata?.refundSubmissionState)
+    ) {
+      toast.error(
+        "An existing refund must be reconciled before recording a manual transfer.",
+      );
       return;
     }
     const errors = {};
     const reference = referenceId.trim();
     const proof = proofUrl.trim();
     if (reference.length < 3 || reference.length > 180) {
-      errors.referenceId = "Enter the refund transaction reference (3–180 characters).";
+      errors.referenceId =
+        "Enter the refund transaction reference (3–180 characters).";
     }
     if (proof) {
       try {
         const url = new URL(proof);
-        if (!["http:", "https:"].includes(url.protocol) || proof.length > 1000) throw new Error("Invalid link");
+        if (!["http:", "https:"].includes(url.protocol) || proof.length > 1000)
+          throw new Error("Invalid link");
       } catch {
-        errors.proofUrl = "Enter a full http:// or https:// proof link, or leave this optional field blank.";
+        errors.proofUrl =
+          "Enter a full http:// or https:// proof link, or leave this optional field blank.";
       }
     }
-    if (note.trim().length > 1000) errors.note = "Note must be 1,000 characters or fewer.";
+    if (note.trim().length > 1000)
+      errors.note = "Note must be 1,000 characters or fewer.";
     setManualRefundErrors(errors);
     if (Object.keys(errors).length) return;
     try {
@@ -556,6 +580,12 @@ const Cancellations = () => {
 
   const handleApproveRefund = useCallback(async () => {
     if (isSeller || !approveRefund.item) return;
+    if (approveRefund.note.length > 1000) {
+      toast.error(
+        `Approval note is ${approveRefund.note.length.toLocaleString()} characters. The maximum is 1,000.`,
+      );
+      return;
+    }
     try {
       setActionLoading(true);
       await dispatch(
@@ -568,7 +598,12 @@ const Cancellations = () => {
       setApproveRefund({ open: false, item: null, note: "" });
       fetchCancellations();
     } catch (err) {
-      toast.error(err?.message || "Refund approval failed");
+      toast.error(
+        (typeof err === "string" && err) ||
+          err?.message ||
+          err?.error?.message ||
+          "Refund approval failed",
+      );
     } finally {
       setActionLoading(false);
     }
@@ -877,17 +912,36 @@ const Cancellations = () => {
             });
           }
 
-          if (!isSeller && row.providerRefundId && row.refundStatus !== "completed") {
+          if (
+            !isSeller &&
+            row.providerRefundId &&
+            row.refundStatus !== "completed"
+          ) {
             actions.push({
               label: "Check Razorpay Refund",
-              icon: <MdReplay aria-hidden="true" size={16} className={CLASS_ACTION_ICON_BLUE} />,
+              icon: (
+                <MdReplay
+                  aria-hidden="true"
+                  size={16}
+                  className={CLASS_ACTION_ICON_BLUE}
+                />
+              ),
               requiredModule: "cancellations",
               requiredAction: ACTIONS.UPDATE,
               onClick: () => handleSyncRefund(row),
             });
           }
 
-          if (!isSeller && row.status === "manual_review" && !row.providerRefundId && !row.provider_refund_id && !row.metadata?.refundSubmissionUncertain && !["queued", "submitting"].includes(row.metadata?.refundSubmissionState)) {
+          if (
+            !isSeller &&
+            row.status === "manual_review" &&
+            !row.providerRefundId &&
+            !row.provider_refund_id &&
+            !row.metadata?.refundSubmissionUncertain &&
+            !["queued", "submitting"].includes(
+              row.metadata?.refundSubmissionState,
+            )
+          ) {
             if (
               !row.metadata?.refundSubmissionUncertain &&
               (row.paymentProvider === "razorpay" ||
@@ -1548,7 +1602,8 @@ const Cancellations = () => {
                     : rejectReasonTouched &&
                         rejectRequest.reason.trim().length < 3
                       ? "Enter at least 3 characters."
-                      : rejectReasonTouched && rejectRequest.reason.length > 1000
+                      : rejectReasonTouched &&
+                          rejectRequest.reason.length > 1000
                         ? "Reason must be 1000 characters or fewer."
                         : ""
                 }
@@ -1582,6 +1637,13 @@ const Cancellations = () => {
               maxLength={5000}
               placeholder="Enter your approval note."
             />
+            <span
+              className={`mt-1 block text-right text-xs ${
+                approveRefund.note.length > 1000
+                  ? "text-red-600"
+                  : "text-slate-500"
+              }`}
+            ></span>
           </label>
         </div>
       </ConfirmModal>
@@ -1613,7 +1675,13 @@ const Cancellations = () => {
         isOpen={manualRefund.open}
         onClose={() => {
           setManualRefundErrors({});
-          setManualRefund({ open: false, item: null, referenceId: "", proofUrl: "", note: "" });
+          setManualRefund({
+            open: false,
+            item: null,
+            referenceId: "",
+            proofUrl: "",
+            note: "",
+          });
         }}
         title="Complete Manual Refund"
         onSubmit={handleManualRefund}
@@ -1622,9 +1690,14 @@ const Cancellations = () => {
         loading={actionLoading}
       >
         <div className={CLASS_MANUAL_REFUND_BODY}>
-          <FormSection title="Record a completed refund"
-            description="Complete this only after the customer has received the refund. This action records the transfer; it does not send money.">
-            <p className="text-sm text-[var(--admin-muted)]">Use the bank transaction ID or UPI UTR as the reference. An order number or currency code is not a refund reference.</p>
+          <FormSection
+            title="Record a completed refund"
+            description="Complete this only after the customer has received the refund. This action records the transfer; it does not send money."
+          >
+            <p className="text-sm text-[var(--admin-muted)]">
+              Use the bank transaction ID or UPI UTR as the reference. An order
+              number or currency code is not a refund reference.
+            </p>
           </FormSection>
           <Input
             label="Refund transaction reference"

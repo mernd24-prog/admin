@@ -1,6 +1,13 @@
 import React from "react";
 
-const CustomCheckbox = ({ id, name, checked, onChange, className = "" }) => {
+const CustomCheckbox = ({
+  id,
+  name,
+  checked,
+  onChange,
+  ariaLabel,
+  className = "",
+}) => {
   return (
     <label
       className={`relative inline-flex shrink-0 cursor-pointer items-center select-none ${className}`}
@@ -10,6 +17,7 @@ const CustomCheckbox = ({ id, name, checked, onChange, className = "" }) => {
         name={name}
         type="checkbox"
         className="peer sr-only"
+        aria-label={ariaLabel}
         checked={checked}
         onChange={onChange}
       />

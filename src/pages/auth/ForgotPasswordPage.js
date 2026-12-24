@@ -19,11 +19,11 @@ const ForgotPasswordPage = () => {
     <div className="relative overflow-hidden">
       <Loader loading={auth.isBusy} />
       <FormLayout
-        title="Password Recovery"
+        title="Reset Your Password"
         subTitle="Enter your email and we’ll send you a password reset OTP."
         onSubmit={auth.handleForgotPasswordSubmit}
         bottomText="Don't have an account?"
-        linkText="Register"
+        linkText="Register now"
         onLinkClick={auth.goToRegister}
         cardClassName="min-h-[210px] py-[38px]"
       >
