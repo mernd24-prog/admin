@@ -17,6 +17,7 @@ import { GoldDateRangeCalendar } from "../../../components/Shared/FilterBar";
 import {
   formatCurrency,
   formatDate,
+  formatDateTime12Hour,
   formatLabel,
 } from "../../../utils/formatters";
 
@@ -636,7 +637,7 @@ export const CalculationRows = ({ row }) => {
                 "Shipping Deduction",
                 financeMoney(amounts.shippingDeduction, currency),
               ],
-              ["Created", financeDateTime(row.created_at || row.createdAt)],
+              ["Created", formatDateTime12Hour(row.created_at || row.createdAt)],
             ].map(([label, value]) => (
               <div
                 key={label}

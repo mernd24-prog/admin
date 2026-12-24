@@ -307,6 +307,40 @@ const splitEvidenceUrls = (value = "") =>
 const joinEvidenceUrls = (urls = []) =>
   [...new Set((urls || []).filter(Boolean))].join("\n");
 
+const MAX_QC_EVIDENCE_IMAGES = 8;
+const QC_DECISION_REASON_MIN_LENGTH = 3;
+const QC_DECISION_REASON_MAX_LENGTH = 500;
+const EXCHANGE_REFERENCE_MAX_LENGTH = 100;
+
+function EvidencePhotoGallery({ photos = [], label = "Inspection" }) {
+  if (!photos.length) return null;
+
+  return (
+    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {photos.map((url, index) => (
+        <a
+          key={`${url}-${index}`}
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="group overflow-hidden rounded-md border border-gray-200 bg-gray-50 text-blue-600 hover:border-blue-300"
+          title={`Open ${label.toLowerCase()} photo ${index + 1}`}
+        >
+          <img
+            src={url}
+            alt={`${label} photo ${index + 1}`}
+            loading="lazy"
+            className="h-24 w-full object-cover"
+            onError={(event) => {
+              event.currentTarget.style.display = "none";
+            }}
+          />
+        </a>
+      ))}
+    </div>
+  );
+}
+
 function QCEvidenceUploader({
   value = "",
   required = false,
@@ -321,6 +355,13 @@ function QCEvidenceUploader({
     const files = Array.from(event.target.files || []);
     event.target.value = "";
     if (!files.length) return;
+    const remainingSlots = MAX_QC_EVIDENCE_IMAGES - urls.length;
+    if (files.length > remainingSlots) {
+      toast.error(
+        `You can upload up to ${MAX_QC_EVIDENCE_IMAGES} QC evidence images per item. Remove an image or select ${Math.max(remainingSlots, 0)} or fewer.`,
+      );
+      return;
+    }
     const invalid = files.find(
       (file) => !String(file.type || "").startsWith("image/"),
     );
@@ -358,22 +399,25 @@ function QCEvidenceUploader({
             </div>
             <div className="text-xs text-gray-500">
               Upload product condition photos. URLs are saved automatically
-              after upload.
+              after upload. Up to {MAX_QC_EVIDENCE_IMAGES} images per item.
             </div>
           </div>
-          <label
-            className={`inline-flex shrink-0 cursor-pointer items-center rounded-md border border-[#CE9F2D] px-3 py-2 text-xs font-semibold text-[#8A5A00] ${uploading ? "pointer-events-none opacity-60" : "bg-white hover:bg-[#fff3d6]"}`}
-          >
-            {uploading ? "Uploading..." : "Upload images"}
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              className="hidden"
-              onChange={handleUpload}
-              disabled={uploading}
-            />
-          </label>
+          {urls.length < MAX_QC_EVIDENCE_IMAGES && (
+            <label
+              className={`inline-flex shrink-0 cursor-pointer items-center rounded-md border border-[#CE9F2D] px-3 py-2 text-xs font-semibold text-[#8A5A00] ${uploading ? "pointer-events-none opacity-60" : "bg-white hover:bg-[#fff3d6]"}`}
+            >
+              {uploading ? "Uploading..." : "Upload images"}
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                max={MAX_QC_EVIDENCE_IMAGES}
+                className="hidden"
+                onChange={handleUpload}
+                disabled={uploading}
+              />
+            </label>
+          )}
         </div>
 
         {urls.length > 0 ? (
@@ -670,7 +714,10 @@ const Returns = () => {
   const [exchangeReturn, setExchangeReturn] = useState(null);
   const [exchangeContextId, setExchangeContextId] = useState("");
   const [exchangeError, setExchangeError] = useState("");
+  const [exchangeFieldErrors, setExchangeFieldErrors] = useState({});
   const [action, setAction] = useState(EMPTY_ACTION);
+  const [qcDecisionReasonError, setQcDecisionReasonError] = useState("");
+  const [expandedTimelineNotes, setExpandedTimelineNotes] = useState({});
   const [exchangeFailureNoteTouched, setExchangeFailureNoteTouched] =
     useState(false);
   const [visitConfirmationTouched, setVisitConfirmationTouched] =
@@ -796,6 +843,7 @@ const Returns = () => {
         return;
       }
       setExchangeFailureNoteTouched(false);
+      setExchangeFieldErrors({});
       setVisitConfirmationTouched(false);
       setCollectionConfirmationTouched(false);
       setRefundValidationTouched(false);
@@ -1010,6 +1058,8 @@ const Returns = () => {
         action.exchangeReference.trim().length < 3
       )
         return "Enter the exchange booking reference";
+      if (action.exchangeReference.length > EXCHANGE_REFERENCE_MAX_LENGTH)
+        return `Exchange reference must be at most ${EXCHANGE_REFERENCE_MAX_LENGTH} characters`;
     }
     if (action.type === "exchange_failure") {
       const noteLength = (action.note || "").trim().length;
@@ -1123,6 +1173,10 @@ const Returns = () => {
       !formAction.note.trim()
     )
       return "A review reason or note is required";
+    if (action.type === "qc_decision" && action.reason.trim() && action.reason.trim().length < QC_DECISION_REASON_MIN_LENGTH)
+      return `Decision reason must be at least ${QC_DECISION_REASON_MIN_LENGTH} characters`;
+    if (action.type === "qc_decision" && action.reason.length > QC_DECISION_REASON_MAX_LENGTH)
+      return `Decision reason must be at most ${QC_DECISION_REASON_MAX_LENGTH} characters`;
     if (
       action.type === "qc_evidence" &&
       currentItemActions.some(
@@ -1194,6 +1248,25 @@ const Returns = () => {
     }
     const validationMessage = validateAction();
     if (validationMessage) {
+      if (action.type === "exchange") {
+        setExchangeFieldErrors({
+          courierName: action.courierName?.trim()
+            ? ""
+            : "Select the exchange courier",
+          exchangeReference: action.exchangeReference?.trim()
+            ? action.exchangeReference.trim().length < 3
+              ? "Reference must be at least 3 characters"
+              : action.exchangeReference.length > EXCHANGE_REFERENCE_MAX_LENGTH
+                ? `Reference must be at most ${EXCHANGE_REFERENCE_MAX_LENGTH} characters`
+                : ""
+            : "Enter the exchange booking reference",
+        });
+        return;
+      }
+      if (action.type === "qc_decision" && validationMessage.startsWith("Decision reason")) {
+        setQcDecisionReasonError(validationMessage);
+        return;
+      }
       if (
         action.type === "exchange_failure" ||
         action.type === "visit" ||
@@ -1297,6 +1370,7 @@ const Returns = () => {
     reverseTrackingFormik.resetForm();
     qcFormik.resetForm();
     setAction(EMPTY_ACTION);
+    setExchangeFieldErrors({});
     setExchangeFailureNoteTouched(false);
     setVisitConfirmationTouched(false);
     setCollectionConfirmationTouched(false);
@@ -2833,19 +2907,7 @@ const Returns = () => {
                       </span>
                     ))}
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {(item.photos || []).map((url) => (
-                      <a
-                        key={url}
-                        href={url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-blue-600 underline"
-                      >
-                        View inspection photo
-                      </a>
-                    ))}
-                  </div>
+                  <EvidencePhotoGallery photos={item.photos || []} />
                 </div>
               ))}
             </FormSection>
@@ -3163,21 +3225,10 @@ const Returns = () => {
                           {evidence.notes || "No note"}
                         </p>
 
-                        {(evidence.photos || []).length > 0 && (
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            {evidence.photos.map((url) => (
-                              <a
-                                key={url}
-                                href={url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="rounded-md border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-blue-600 transition hover:bg-gray-50"
-                              >
-                                View Evidence
-                              </a>
-                            ))}
-                          </div>
-                        )}
+                        <EvidencePhotoGallery
+                          photos={evidence.photos || []}
+                          label="QC evidence"
+                        />
                       </div>
                     ),
                   )}
@@ -3253,18 +3304,65 @@ const Returns = () => {
                   </p>
 
                   {item.reason && (
-                    <div className="mt-2 rounded-md capitalize border border-gray-200 bg-white p-2 text-xs text-gray-600">
-                      <span className="font-medium text-gray-700">Reason:</span>{" "}
-                      {formatLabel(item.reason)}
-                    </div>
+                    (() => {
+                      const reasonKey = `reason-${item.status}-${index}`;
+                      const isExpanded = Boolean(expandedTimelineNotes[reasonKey]);
+                      const reason = formatLabel(item.reason);
+                      const shouldTruncate = reason.length > 220;
+                      return (
+                        <div className="mt-2 rounded-md border border-gray-200 bg-white p-2 text-xs text-gray-600">
+                          <span className="font-medium text-gray-700">Reason:</span>{" "}
+                          {shouldTruncate && !isExpanded
+                            ? `${reason.slice(0, 220).trimEnd()}…`
+                            : reason}
+                          {shouldTruncate && (
+                            <button
+                              type="button"
+                              className="ml-1 font-semibold text-blue-600 hover:text-blue-700"
+                              aria-expanded={isExpanded}
+                              onClick={() =>
+                                setExpandedTimelineNotes((previous) => ({
+                                  ...previous,
+                                  [reasonKey]: !isExpanded,
+                                }))
+                              }
+                            >
+                               {isExpanded ? "less" : "more"}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()
                   )}
 
-                  {item.note && (
-                    <div className="mt-2 rounded-md border border-gray-200 bg-white p-2 text-xs text-gray-600">
-                      <span className="font-medium text-gray-700">Note:</span>{" "}
-                      {item.note}
-                    </div>
-                  )}
+                  {item.note && (() => {
+                    const noteKey = `${item.status}-${index}`;
+                    const isExpanded = Boolean(expandedTimelineNotes[noteKey]);
+                    const shouldTruncate = item.note.length > 220;
+                    return (
+                      <div className="mt-2 rounded-md border border-gray-200 bg-white p-2 text-xs text-gray-600">
+                        <span className="font-medium text-gray-700">Note:</span>{" "}
+                        {shouldTruncate && !isExpanded
+                          ? `${item.note.slice(0, 220).trimEnd()}…`
+                          : item.note}
+                        {shouldTruncate && (
+                          <button
+                            type="button"
+                            className="ml-1 font-semibold text-blue-600 hover:text-blue-700"
+                            aria-expanded={isExpanded}
+                            onClick={() =>
+                              setExpandedTimelineNotes((previous) => ({
+                                ...previous,
+                                [noteKey]: !isExpanded,
+                              }))
+                            }
+                          >
+                           {isExpanded ? "less" : "more"}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               ))}
 
@@ -3573,12 +3671,31 @@ const Returns = () => {
                   name="decisionReason"
                   type="textarea"
                   value={action.reason}
+                  minLength={QC_DECISION_REASON_MIN_LENGTH}
+                  maxLength={QC_DECISION_REASON_MAX_LENGTH}
+                  showLengthCount={true}
+                  limitMessage={`Decision reason must be between ${QC_DECISION_REASON_MIN_LENGTH} and ${QC_DECISION_REASON_MAX_LENGTH} characters.`}
                   onChange={(event) =>
-                    setAction((prev) => ({
-                      ...prev,
-                      reason: event.target.value,
-                    }))
+                    {
+                      const nextReason = event.target.value;
+                      setQcDecisionReasonError((currentError) => {
+                        if (!currentError) return "";
+                        if (nextReason.length > QC_DECISION_REASON_MAX_LENGTH)
+                          return `Decision reason must be at most ${QC_DECISION_REASON_MAX_LENGTH} characters`;
+                        if (
+                          nextReason.trim().length > 0 &&
+                          nextReason.trim().length < QC_DECISION_REASON_MIN_LENGTH
+                        )
+                          return `Decision reason must be at least ${QC_DECISION_REASON_MIN_LENGTH} characters`;
+                        return "";
+                      });
+                      setAction((prev) => ({
+                        ...prev,
+                        reason: nextReason,
+                      }));
+                    }
                   }
+                  error={qcDecisionReasonError}
                   placeholder="Enter the reason for this decision"
                   required
                 />
@@ -3606,6 +3723,7 @@ const Returns = () => {
                 value={action.reason}
                 showLengthCount={true}
                 maxLength={250}
+                limitMessage="Reason cannot exceed 250 characters"
                 onChange={(event) => {
                   if (action.type === "close") {
                     closeReturnFormik.handleChange(event);
@@ -3733,11 +3851,18 @@ const Returns = () => {
                       : null
                   }
                   onChange={(option) =>
-                    setAction((previous) => ({
-                      ...previous,
-                      courierName: option?.value || "",
-                    }))
+                    {
+                      setExchangeFieldErrors((previous) => ({
+                        ...previous,
+                        courierName: "",
+                      }));
+                      setAction((previous) => ({
+                        ...previous,
+                        courierName: option?.value || "",
+                      }));
+                    }
                   }
+                  error={exchangeFieldErrors.courierName}
                   placeholder="Select courier"
                   required
                 />
@@ -3747,11 +3872,28 @@ const Returns = () => {
                   helperText="One reference for this same-visit exchange. The courier brings the replacement and collects the old item together."
                   value={action.exchangeReference || ""}
                   onChange={(event) =>
-                    setAction((previous) => ({
-                      ...previous,
-                      exchangeReference: event.target.value,
-                    }))
+                    {
+                      const exchangeReference = event.target.value;
+                      setExchangeFieldErrors((previous) => ({
+                        ...previous,
+                        exchangeReference:
+                          exchangeReference.trim().length > 0 &&
+                          exchangeReference.trim().length < 3
+                            ? "Reference must be at least 3 characters"
+                            : exchangeReference.length > EXCHANGE_REFERENCE_MAX_LENGTH
+                              ? `Reference must be at most ${EXCHANGE_REFERENCE_MAX_LENGTH} characters`
+                              : "",
+                      }));
+                      setAction((previous) => ({
+                        ...previous,
+                        exchangeReference,
+                      }));
+                    }
                   }
+                  error={exchangeFieldErrors.exchangeReference}
+                  maxLength={EXCHANGE_REFERENCE_MAX_LENGTH}
+                  showLengthCount={true}
+                  limitMessage={`Exchange reference must be between 3 and ${EXCHANGE_REFERENCE_MAX_LENGTH} characters.`}
                   required
                 />
                 {["approved", "pickup_failed"].includes(
@@ -4577,7 +4719,7 @@ const Returns = () => {
                             minLength={3}
                             maxLength={200}
                             limitMessage="Condition must be between 3 and 200 characters."
-                            showLengthCount={false}
+                            showLengthCount={true}
                             error={
                               qcFormik.touched.itemActions?.[index]?.condition
                                 ? qcFormik.errors.itemActions?.[index]
