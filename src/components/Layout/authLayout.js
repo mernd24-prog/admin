@@ -5,6 +5,7 @@ import { useAuthLayout } from "../../context/AuthLayoutContext";
 import { axiosPublic } from "../../_helpers/axiosProvider";
 
 const AUTH_TESTIMONIAL_PAGE_TYPE = "auth_testimonial";
+const TESTIMONIAL_ROTATION_INTERVAL_MS = 12000;
 
 const normalizeTarget = (formType = "") =>
   String(formType || "")
@@ -55,7 +56,7 @@ const AuthLayout = ({ children, backgroundImg, userData = userDetails }) => {
 
     const intervalId = setInterval(() => {
       setCurrentUserIndex((prevIndex) => (prevIndex + 1) % displayUsers.length);
-    }, 4000);
+    }, TESTIMONIAL_ROTATION_INTERVAL_MS);
 
     return () => clearInterval(intervalId);
   }, [displayUsers.length]);

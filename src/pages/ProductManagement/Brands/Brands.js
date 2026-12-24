@@ -38,6 +38,7 @@ import {
 } from "react-icons/md";
 import { ButtonLoader } from "../../../components/Loader/Loader";
 import DefaultModal from "../../../components/Atoms/Modal/DefaultRightSideModal";
+import Input from "../../../components/Atoms/Input/Input";
 import FormSection from "../../../components/Atoms/FormSection/FormSection";
 import FormToggleRow from "../../../components/Atoms/FormToggleRow/FormToggleRow";
 
@@ -755,41 +756,30 @@ const Brands = () => {
             description="Enter the basic details for this brand."
           >
             {/* Brand Name */}
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                Brand Name <span className="text-red-500">*</span>
-              </label>
+            <Input
+              name="name"
+              labelName="Brand Name"
+              required
+              value={formData.name}
+              onChange={(event) => {
+                setFormData((previous) => ({
+                  ...previous,
+                  name: event.target.value,
+                }));
 
-              <input
-                type="text"
-                value={formData.name}
-                onChange={(e) => {
-                  setFormData((prev) => ({
-                    ...prev,
-                    name: e.target.value,
+                if (errors.name) {
+                  setErrors((previous) => ({
+                    ...previous,
+                    name: undefined,
                   }));
-
-                  if (errors.name) {
-                    setErrors((prev) => ({
-                      ...prev,
-                      name: undefined,
-                    }));
-                  }
-                }}
-                className={`w-full rounded-lg border px-3 py-2.5 text-sm text-gray-800 outline-none transition ${
-                  errors.name
-                    ? "border-red-400 focus:ring-2 focus:ring-red-100"
-                    : "border-gray-300 focus:border-[var(--admin-gold)] focus:ring-2 focus:ring-[var(--admin-gold)]/20"
-                }`}
-                placeholder="e.g. Apple, Samsung"
-                minLength={3}
-                maxLength={50}
-              />
-
-              {errors.name && (
-                <p className="mt-1.5 text-xs text-red-500">{errors.name}</p>
-              )}
-            </div>
+                }
+              }}
+              placeholder="e.g. Apple, Samsung"
+              minLength={3}
+              maxLength={50}
+              limitMessage="Brand name cannot exceed 50 characters."
+              error={errors.name}
+            />
           </FormSection>
 
           {/* ==================== Brand Images ==================== */}

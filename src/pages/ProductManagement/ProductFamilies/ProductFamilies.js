@@ -37,6 +37,13 @@ import DefaultModal from "../../../components/Atoms/Modal/DefaultRightSideModal"
 const idFromRecord = (item = {}) =>
   item?.familyCode || item?.code || item?.id || "";
 const emptyAttribute = { key: "", value: "" };
+const FIELD_LIMITS = {
+  familyCode: 50,
+  title: 200,
+  variantAxis: 50,
+  attributeKey: 100,
+  attributeValue: 500,
+};
 
 const emptyForm = {
   familyCode: "",
@@ -194,14 +201,46 @@ const ProductFamilies = () => {
 
   const validateForm = () => {
     const nextErrors = {};
-    if (!String(formData.familyCode || "").trim())
+    const familyCode = String(formData.familyCode || "");
+    const title = String(formData.title || "");
+    if (!familyCode.trim())
       nextErrors.familyCode = "Required";
-    if (formData.familyCode && !/^[A-Za-z0-9_-]+$/.test(formData.familyCode)) {
+    if (familyCode && !/^[A-Za-z0-9_-]+$/.test(familyCode)) {
       nextErrors.familyCode = "Use letters, numbers, underscores, or hyphens";
     }
-    if (!String(formData.title || "").trim()) nextErrors.title = "Required";
+    if (familyCode.length > FIELD_LIMITS.familyCode) {
+      nextErrors.familyCode = `Family code cannot exceed ${FIELD_LIMITS.familyCode} characters`;
+    }
+    if (!title.trim()) nextErrors.title = "Required";
+    if (title.length > FIELD_LIMITS.title) {
+      nextErrors.title = `Title cannot exceed ${FIELD_LIMITS.title} characters`;
+    }
     if (!String(formData.category || "").trim())
       nextErrors.category = "Required";
+
+    const variantAxisErrors = (formData.variantAxes || []).map((axis) =>
+      String(axis || "").length > FIELD_LIMITS.variantAxis
+        ? `Variant axis cannot exceed ${FIELD_LIMITS.variantAxis} characters`
+        : undefined,
+    );
+    if (variantAxisErrors.some(Boolean)) {
+      nextErrors.variantAxes = variantAxisErrors;
+    }
+
+    const baseAttributeErrors = (formData.baseAttributes || []).map((row) => ({
+      key:
+        String(row.key || "").length > FIELD_LIMITS.attributeKey
+          ? `Attribute key cannot exceed ${FIELD_LIMITS.attributeKey} characters`
+          : undefined,
+      value:
+        String(row.value || "").length > FIELD_LIMITS.attributeValue
+          ? `Attribute value cannot exceed ${FIELD_LIMITS.attributeValue} characters`
+          : undefined,
+    }));
+    if (baseAttributeErrors.some((row) => row.key || row.value)) {
+      nextErrors.baseAttributes = baseAttributeErrors;
+    }
+
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
@@ -499,14 +538,17 @@ const ProductFamilies = () => {
                 label="Family Code"
                 name="familyCode"
                 value={formData.familyCode}
-                onChange={(e) =>
+                onChange={(e) => {
                   setFormData((p) => ({
                     ...p,
                     familyCode: e.target.value,
-                  }))
-                }
+                  }));
+                  setErrors((p) => ({ ...p, familyCode: undefined }));
+                }}
                 error={errors.familyCode}
                 disabled={Boolean(formData._editingId)}
+                maxLength={FIELD_LIMITS.familyCode}
+                limitMessage={`Family code cannot exceed ${FIELD_LIMITS.familyCode} characters.`}
               />
 
               {/* Title */}
@@ -514,13 +556,16 @@ const ProductFamilies = () => {
                 label="Title"
                 name="title"
                 value={formData.title}
-                onChange={(e) =>
+                onChange={(e) => {
                   setFormData((p) => ({
                     ...p,
                     title: e.target.value,
-                  }))
-                }
+                  }));
+                  setErrors((p) => ({ ...p, title: undefined }));
+                }}
                 error={errors.title}
+                maxLength={FIELD_LIMITS.title}
+                limitMessage={`Title cannot exceed ${FIELD_LIMITS.title} characters.`}
               />
 
               {/* Category */}
@@ -585,12 +630,13 @@ const ProductFamilies = () => {
               <button
                 type="button"
                 className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-[var(--admin-gold)] transition hover:bg-[#CB9C2D]/10"
-                onClick={() =>
+                onClick={() => {
                   setFormData((p) => ({
                     ...p,
                     variantAxes: [...(p.variantAxes || []), ""],
-                  }))
-                }
+                  }));
+                  setErrors((p) => ({ ...p, variantAxes: undefined }));
+                }}
               >
                 + Add Axis
               </button>
@@ -598,32 +644,39 @@ const ProductFamilies = () => {
 
             <div className="space-y-2.5">
               {(formData.variantAxes || []).map((axis, idx) => (
-                <div key={`axis-${idx}`} className="relative flex items-center">
-                  <input
-                    className="w-full rounded-lg border border-gray-300 py-2.5 pl-3 pr-9 text-sm text-gray-800 outline-none transition focus:border-[var(--admin-gold)] focus:ring-2 focus:ring-[var(--admin-gold)]/20"
+                <div key={`axis-${idx}`} className="relative">
+                  <FormInput
+                    className="!mb-0"
+                    inputClassName="pr-9"
+                    name={`variant-axis-${idx}`}
                     value={axis}
-                    onChange={(e) =>
+                    onChange={(e) => {
                       setFormData((p) => ({
                         ...p,
                         variantAxes: (p.variantAxes || []).map((v, i) =>
                           i === idx ? e.target.value : v,
                         ),
-                      }))
-                    }
+                      }));
+                      setErrors((p) => ({ ...p, variantAxes: undefined }));
+                    }}
                     placeholder="e.g. Color, Size"
+                    maxLength={FIELD_LIMITS.variantAxis}
+                    limitMessage={`Variant axis cannot exceed ${FIELD_LIMITS.variantAxis} characters.`}
+                    error={errors.variantAxes?.[idx]}
                   />
 
                   <button
                     type="button"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 transition hover:bg-red-50 hover:text-red-500"
-                    onClick={() =>
+                    className="absolute right-2.5 top-1.5 rounded p-1 text-gray-400 transition hover:bg-red-50 hover:text-red-500"
+                    onClick={() => {
                       setFormData((p) => ({
                         ...p,
                         variantAxes: (p.variantAxes || []).filter(
                           (_, i) => i !== idx,
                         ) || [""],
-                      }))
-                    }
+                      }));
+                      setErrors((p) => ({ ...p, variantAxes: undefined }));
+                    }}
                     title="Remove axis"
                   >
                     <MdClose size={16} />
@@ -649,15 +702,16 @@ const ProductFamilies = () => {
               <button
                 type="button"
                 className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-[var(--admin-gold)] transition hover:bg-[#CB9C2D]/10"
-                onClick={() =>
+                onClick={() => {
                   setFormData((p) => ({
                     ...p,
                     baseAttributes: [
                       ...(p.baseAttributes || []),
                       emptyAttribute,
                     ],
-                  }))
-                }
+                  }));
+                  setErrors((p) => ({ ...p, baseAttributes: undefined }));
+                }}
               >
                 + Add Attribute
               </button>
@@ -670,11 +724,12 @@ const ProductFamilies = () => {
                   className="grid grid-cols-1 gap-2 sm:grid-cols-2"
                 >
                   {/* Key */}
-                  <input
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-[var(--admin-gold)] focus:ring-2 focus:ring-[var(--admin-gold)]/20"
+                  <FormInput
+                    className="!mb-0"
+                    name={`base-attribute-key-${idx}`}
                     placeholder="Attribute key"
                     value={row.key}
-                    onChange={(e) =>
+                    onChange={(e) => {
                       setFormData((p) => ({
                         ...p,
                         baseAttributes: (p.baseAttributes || []).map((r, i) =>
@@ -685,17 +740,23 @@ const ProductFamilies = () => {
                               }
                             : r,
                         ),
-                      }))
-                    }
+                      }));
+                      setErrors((p) => ({ ...p, baseAttributes: undefined }));
+                    }}
+                    maxLength={FIELD_LIMITS.attributeKey}
+                    limitMessage={`Attribute key cannot exceed ${FIELD_LIMITS.attributeKey} characters.`}
+                    error={errors.baseAttributes?.[idx]?.key}
                   />
 
                   {/* Value + Remove */}
-                  <div className="relative flex items-center">
-                    <input
-                      className="w-full rounded-lg border border-gray-300 py-2.5 pl-3 pr-9 text-sm text-gray-800 outline-none transition focus:border-[var(--admin-gold)] focus:ring-2 focus:ring-[var(--admin-gold)]/20"
+                  <div className="relative">
+                    <FormInput
+                      className="!mb-0"
+                      inputClassName="pr-9"
+                      name={`base-attribute-value-${idx}`}
                       placeholder="Attribute value"
                       value={row.value}
-                      onChange={(e) =>
+                      onChange={(e) => {
                         setFormData((p) => ({
                           ...p,
                           baseAttributes: (p.baseAttributes || []).map(
@@ -707,21 +768,26 @@ const ProductFamilies = () => {
                                   }
                                 : r,
                           ),
-                        }))
-                      }
+                        }));
+                        setErrors((p) => ({ ...p, baseAttributes: undefined }));
+                      }}
+                      maxLength={FIELD_LIMITS.attributeValue}
+                      limitMessage={`Attribute value cannot exceed ${FIELD_LIMITS.attributeValue} characters.`}
+                      error={errors.baseAttributes?.[idx]?.value}
                     />
 
                     <button
                       type="button"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 transition hover:bg-red-50 hover:text-red-500"
-                      onClick={() =>
+                      className="absolute right-2.5 top-1.5 rounded p-1 text-gray-400 transition hover:bg-red-50 hover:text-red-500"
+                      onClick={() => {
                         setFormData((p) => ({
                           ...p,
                           baseAttributes: (p.baseAttributes || []).filter(
                             (_, i) => i !== idx,
                           ) || [emptyAttribute],
-                        }))
-                      }
+                        }));
+                        setErrors((p) => ({ ...p, baseAttributes: undefined }));
+                      }}
                       title="Remove attribute"
                     >
                       <MdClose size={16} />

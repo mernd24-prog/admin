@@ -37,7 +37,7 @@ const Login = () => {
         onSubmit={auth.handleLoginSubmit}
         cardClassName="min-h-[286px]"
         bottomText={auth.sellerPanel ? "Don't have an account?" : undefined}
-        linkText={auth.sellerPanel ? "Register" : undefined}
+        linkText={auth.sellerPanel ? "Register now" : undefined}
         onLinkClick={auth.sellerPanel ? auth.goToRegister : undefined}
         showLogo
       >

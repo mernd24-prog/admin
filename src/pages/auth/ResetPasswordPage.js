@@ -36,7 +36,7 @@ const ResetPasswordPage = () => {
         subTitle="Create a new password to secure your account"
         onSubmit={auth.handleResetPasswordSubmit}
         bottomText="Don't have an account?"
-        linkText="Register"
+        linkText="Register now"
         onLinkClick={auth.goToRegister}
       >
         <div className="relative z-10 flex flex-col gap-4">

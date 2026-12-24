@@ -222,9 +222,9 @@ const SpecialPriceGuide = () => {
   return (
     <div className="overflow-hidden rounded-xl border border-[#e5decb] bg-gradient-to-b from-[#fbf8f1] via-white to-white shadow-xs">
       {/* Top Banner: Guideline Rule + Example + Toggle Button */}
-      <div className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-4">
+      <div className="flex flex-col gap-3 p-3.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:p-4">
         {/* Left: Rule Description */}
-        <div className="flex items-start gap-3">
+        <div className="min-w-0 lg:flex-1">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm font-bold text-[#1f1b5f]">
@@ -245,14 +245,14 @@ const SpecialPriceGuide = () => {
         </div>
 
         {/* Right: Example Box & Quick Guide Toggle */}
-        <div className="flex flex-wrap items-center gap-2.5 sm:shrink-0">
-          <div className="flex h-9 items-center gap-2 rounded-lg border border-[#e5decb] bg-white/95 px-3 text-xs shadow-2xs">
-            <span className="font-medium text-gray-500">Example:</span>
-            <span className="font-semibold text-gray-800">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5 lg:shrink-0">
+          <div className="flex min-h-9 max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-[#e5decb] bg-white/95 px-3 py-2 text-xs shadow-2xs">
+            <span className="whitespace-nowrap font-medium text-gray-500">Example:</span>
+            <span className="whitespace-nowrap font-semibold text-gray-800">
               Selling Price ₹1,999
             </span>
-            <span className="text-gray-400">→</span>
-            <span className="font-bold text-emerald-700">
+            <span className="whitespace-nowrap text-gray-400">→</span>
+            <span className="whitespace-nowrap font-bold text-emerald-700">
               Valid: ₹999.50 to ₹1,998.99
             </span>
           </div>
@@ -260,7 +260,7 @@ const SpecialPriceGuide = () => {
           <button
             type="button"
             onClick={() => setGuideOpen((prev) => !prev)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#dcd4c3] bg-white px-3 text-sm font-medium text-[#1f1b5f] shadow-2xs transition-colors hover:border-[#1f1b5f]/50 hover:bg-[#faf7f0] focus:outline-none"
+            className="inline-flex h-9 max-w-full items-center gap-1.5 rounded-lg border border-[#dcd4c3] bg-white px-3 text-sm font-medium text-[#1f1b5f] shadow-2xs transition-colors hover:border-[#1f1b5f]/50 hover:bg-[#faf7f0] focus:outline-none"
             aria-expanded={guideOpen}
           >
             <FileSpreadsheet size={15} className="text-[#1f1b5f]" />
