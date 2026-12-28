@@ -4,7 +4,6 @@ import Loader from "../../components/Loader/Loader";
 import FormSubmitButton from "../../components/Atoms/FormButton/FormSubmitButton";
 import { AUTH_FORM_TYPES } from "../../context/AuthLayoutContext";
 import { useAuthFlow } from "./useAuthFlow";
-import AuthTermsCheckbox from "./components/AuthTermsCheckbox";
 import { AUTH_INPUT_CLASS_NAME, AUTH_LABEL_CLASS_NAME } from "./authFormStyles";
 import { useAuthPageMeta } from "./useAuthPageMeta";
 
@@ -49,10 +48,6 @@ const ForgotPasswordPage = () => {
           )}
 
           <div className="pt-2">
-            <AuthTermsCheckbox
-              checked={auth.termsAccepted}
-              onChange={(event) => auth.handleTermsChange(event.target.checked)}
-            />
             <FormSubmitButton
               buttonLabel={
                 auth.loading ? "Sending OTP..." : "Send Password Reset OTP"

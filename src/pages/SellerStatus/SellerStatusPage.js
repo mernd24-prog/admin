@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import SellerStatusScreen from "../../components/StatusScreen/SellerStatusScreen";
 import {
   VERIFICATION_REJECTED_CASES,
+  getRejectedOnboardingEditSection,
   getSellerStatusRoute,
   getVerificationCase,
 } from "../../components/Seller/sellerVerificationStatus";
@@ -37,6 +38,16 @@ const getRejectedOrganizationReason = (flowState, statusField) => {
 };
 
 const getRejectionReason = (flowState, verificationCase) => {
+  if (verificationCase === "organization_rejected") {
+    const requiredChanges = Array.isArray(flowState?.organization?.requiredChanges)
+      ? flowState.organization.requiredChanges.map(cleanText).filter(Boolean).join(" ")
+      : "";
+    return cleanText(
+      flowState?.organization?.rejectionReason ||
+      flowState?.sellerProfile?.organizationRejectionReason ||
+      requiredChanges,
+    );
+  }
   const kycReason =
     flowState?.kycRejectionReason ||
     flowState?.sellerProfile?.kycRejectionReason ||
@@ -200,10 +211,7 @@ const SellerStatusPage = ({ statusOverride, flowState: routeFlowState }) => {
   if (statusKey === "complete") {
     if (isRejectedStatus) {
       const reason = getRejectionReason(flowState, verificationCase);
-      const editTarget =
-        verificationCase === "bank_rejected"
-          ? `${AUTH_ROUTES.ONBOARDING}?edit=bank`
-          : `${AUTH_ROUTES.ONBOARDING}?edit=kyc`;
+      const editTarget = `${AUTH_ROUTES.ONBOARDING}?edit=${getRejectedOnboardingEditSection(flowState, verificationCase)}`;
 
       return (
         <SellerStatusScreen
@@ -261,10 +269,7 @@ const SellerStatusPage = ({ statusOverride, flowState: routeFlowState }) => {
 
   if (statusKey === "rejected") {
     const reason = getRejectionReason(flowState, verificationCase);
-    const editTarget =
-      verificationCase === "bank_rejected"
-        ? `${AUTH_ROUTES.ONBOARDING}?edit=bank`
-        : `${AUTH_ROUTES.ONBOARDING}?edit=kyc`;
+    const editTarget = `${AUTH_ROUTES.ONBOARDING}?edit=${getRejectedOnboardingEditSection(flowState, verificationCase)}`;
 
     return (
       <SellerStatusScreen
@@ -289,10 +294,7 @@ const SellerStatusPage = ({ statusOverride, flowState: routeFlowState }) => {
 
   if (isRejectedStatus) {
     const reason = getRejectionReason(flowState, verificationCase);
-    const editTarget =
-      verificationCase === "bank_rejected"
-        ? `${AUTH_ROUTES.ONBOARDING}?edit=bank`
-        : `${AUTH_ROUTES.ONBOARDING}?edit=kyc`;
+    const editTarget = `${AUTH_ROUTES.ONBOARDING}?edit=${getRejectedOnboardingEditSection(flowState, verificationCase)}`;
 
     return (
       <SellerStatusScreen

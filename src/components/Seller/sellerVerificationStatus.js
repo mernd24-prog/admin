@@ -4,6 +4,7 @@ export const VERIFICATION_REJECTED_CASES = [
   "kyc_rejected",
   "bank_rejected",
   "both_rejected",
+  "organization_rejected",
 ];
 
 export const VERIFICATION_PENDING_CASES = [
@@ -43,6 +44,13 @@ export const getVerificationCase = (flowState) => {
     bankStatus === "rejected" || bankStatus === "resubmit_required";
   const kycApproved = kycStatus === "approved" || kycStatus === "verified";
   const bankApproved = bankStatus === "approved" || bankStatus === "verified";
+  const organizationApprovalStatus =
+    flowState.organization?.approvalStatus ||
+    flowState.sellerProfile?.organizationApprovalStatus ||
+    flowState.sellerProfile?.approvalStatus;
+  const organizationRejected = ["rejected", "resubmit_required"].includes(
+    String(organizationApprovalStatus || "").toLowerCase(),
+  );
   const bankDetailsCompleted =
     flowState.requirements?.bankDetails?.completed === true ||
     Boolean(flowState.sellerProfile?.bankDetails);
@@ -55,16 +63,43 @@ export const getVerificationCase = (flowState) => {
 
   const isFullyApproved = kycApproved && bankApproved;
 
-  if (isFullyApproved && !hasApprovedSellerOrganization(flowState)) return "store_approval_pending";
-
-  if (isFullyApproved && approvalModalSeen) return "already_approved";
-  if (isFullyApproved) return "both_approved";
   if (kycRejected && bankRejected) return "both_rejected";
   if (kycRejected) return "kyc_rejected";
   if (bankRejected) return "bank_rejected";
+  if (organizationRejected) return "organization_rejected";
+  if (isFullyApproved && !hasApprovedSellerOrganization(flowState)) return "store_approval_pending";
+  if (isFullyApproved && approvalModalSeen) return "already_approved";
+  if (isFullyApproved) return "both_approved";
   if (kycApproved && bankPending) return "kyc_approved_bank_pending";
   if (bankApproved && kycPending) return "bank_approved_kyc_pending";
   return "pending";
+};
+
+export const getRejectedOnboardingEditSection = (flowState, verificationCase) => {
+  const rejectedFields = new Set(
+    flowState?.sellerProfile?.kycRejectedFields || flowState?.kycRejectedFields || [],
+  );
+  if (["gst", "address", "documents"].some((field) => rejectedFields.has(field))) {
+    return "business";
+  }
+  if (["pan", "aadhaar"].some((field) => rejectedFields.has(field))) {
+    return "kyc";
+  }
+  if (verificationCase === "bank_rejected") return "bank";
+  if (verificationCase === "kyc_rejected" || verificationCase === "both_rejected") {
+    return "kyc";
+  }
+
+  const stepRejections =
+    flowState?.organization?.stepRejections ||
+    flowState?.sellerProfile?.metadata?.stepRejections ||
+    {};
+  if (stepRejections.kyc) return "kyc";
+  if (stepRejections.gst || stepRejections.address || stepRejections.documents) {
+    return "business";
+  }
+  if (stepRejections.bank) return "bank";
+  return verificationCase === "organization_rejected" ? "business" : "kyc";
 };
 
 export const getSellerStatusRoute = (

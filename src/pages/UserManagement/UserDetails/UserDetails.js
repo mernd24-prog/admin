@@ -1756,6 +1756,9 @@ const UserDetails = () => {
         rejectionFieldOptions={[
           { value: "pan", label: "PAN number and PAN document" },
           { value: "aadhaar", label: "Aadhaar number and Aadhaar documents" },
+          { value: "gst", label: "GST number and GST certificate" },
+          { value: "address", label: "Business address" },
+          { value: "documents", label: "Business documents (address proof / other proof)" },
         ]}
         submitText="Update KYC"
       />
@@ -1801,6 +1804,9 @@ const UserDetails = () => {
         rejectionFieldOptions={orgDecisionModal.action?.id === "kyc_reject" ? [
           { value: "pan", label: "PAN number and PAN document" },
           { value: "aadhaar", label: "Aadhaar number and Aadhaar documents" },
+          { value: "gst", label: "GST number and GST certificate" },
+          { value: "address", label: "Business address" },
+          { value: "documents", label: "Business documents (address proof / other proof)" },
         ] : []}
         submitText={orgDecisionModal.action?.label || "Submit"}
       />
