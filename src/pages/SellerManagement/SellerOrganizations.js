@@ -622,7 +622,9 @@ const ReviewActionModal = ({
   action,
   organization,
   reason,
+  rejectionSteps = [],
   onReasonChange,
+  onToggleRejectionStep,
   onClose,
   onConfirm,
   submitting,
@@ -691,6 +693,34 @@ const ReviewActionModal = ({
               disabled={submitting}
             />
           </FieldRow>
+          {["reject", "resubmit"].includes(action) && (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold text-[#202337]">
+                Which onboarding areas need changes?
+              </legend>
+              <p className="text-xs text-[#65718b]">
+                The seller will be sent to the earliest selected onboarding step.
+              </p>
+              {[
+                ["kyc", "Personal / Owner Details"],
+                ["gst", "Business Details"],
+                ["address", "Business Address"],
+                ["documents", "Business Documents"],
+                ["bank", "Bank Details"],
+              ].map(([value, label]) => (
+                <label key={value} className="flex items-center gap-2 text-sm text-[#344054]">
+                  <input
+                    type="checkbox"
+                    checked={rejectionSteps.includes(value)}
+                    onChange={() => onToggleRejectionStep(value)}
+                    disabled={submitting}
+                    className="h-4 w-4 accent-[#082f91]"
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          )}
         </div>
         <div className="flex justify-end gap-2 border-t border-[#E6E6E6] px-5 py-3">
           <PrimaryButton variant="ghost" onClick={onClose} disabled={submitting}>
@@ -979,7 +1009,7 @@ const SellerOrganizations = () => {
   const [submitting, setSubmitting] = useState(false);
   const [modal, setModal] = useState({ open: false, mode: "create", organization: null });
   const [viewModal, setViewModal] = useState({ open: false, organization: null });
-  const [reviewModal, setReviewModal] = useState({ open: false, action: "", organization: null, reason: "" });
+  const [reviewModal, setReviewModal] = useState({ open: false, action: "", organization: null, reason: "", rejectionSteps: [] });
   const [form, setForm] = useState(createEmptyForm());
   const [formErrors, setFormErrors] = useState({});
 
@@ -1056,16 +1086,31 @@ const SellerOrganizations = () => {
       toast.error("Organization review actions are admin-only");
       return;
     }
-    setReviewModal({ open: true, action, organization, reason: "" });
+    setReviewModal({
+      open: true,
+      action,
+      organization,
+      reason: "",
+      rejectionSteps: ["reject", "resubmit"].includes(action) ? ["gst"] : [],
+    });
   };
 
   const closeReviewAction = () => {
     if (submitting) return;
-    setReviewModal({ open: false, action: "", organization: null, reason: "" });
+    setReviewModal({ open: false, action: "", organization: null, reason: "", rejectionSteps: [] });
   };
 
   const updateReviewReason = (reason) => {
     setReviewModal((prev) => ({ ...prev, reason }));
+  };
+
+  const toggleReviewRejectionStep = (step) => {
+    setReviewModal((prev) => ({
+      ...prev,
+      rejectionSteps: prev.rejectionSteps.includes(step)
+        ? prev.rejectionSteps.filter((item) => item !== step)
+        : [...prev.rejectionSteps, step],
+    }));
   };
 
   const closeModal = () => {
@@ -1221,12 +1266,19 @@ const SellerOrganizations = () => {
       toast.error("Organization review actions are admin-only");
       return;
     }
-    const { action, organization, reason } = reviewModal;
+    const { action, organization, reason, rejectionSteps = [] } = reviewModal;
     const cleanReason = reason.trim();
     if (action !== "block" && !cleanReason) {
       toast.error("Rejection reason is required");
       return;
     }
+    if (["reject", "resubmit"].includes(action) && rejectionSteps.length === 0) {
+      toast.error("Select at least one onboarding area that needs changes");
+      return;
+    }
+    const stepRejections = Object.fromEntries(
+      rejectionSteps.map((step) => [step, cleanReason]),
+    );
 
     if (["kyc_reject", "bank_reject", "golive_revoke"].includes(action)) {
       const field = { kyc_reject: "kycStatus", bank_reject: "bankVerificationStatus", golive_revoke: "goLiveStatus" }[action];
@@ -1238,6 +1290,7 @@ const SellerOrganizations = () => {
           approvalStatus: "rejected",
           rejectionReason: cleanReason,
           requiredChanges: [cleanReason],
+          stepRejections,
           notes: "Requested resubmission from seller organization admin table",
         },
         "Organization sent back for resubmission",
@@ -1248,6 +1301,7 @@ const SellerOrganizations = () => {
         {
           approvalStatus: "rejected",
           rejectionReason: cleanReason,
+          stepRejections,
         },
         "Organization rejected",
       );
@@ -1500,7 +1554,9 @@ const SellerOrganizations = () => {
         action={reviewModal.action}
         organization={reviewModal.organization}
         reason={reviewModal.reason}
+        rejectionSteps={reviewModal.rejectionSteps}
         onReasonChange={updateReviewReason}
+        onToggleRejectionStep={toggleReviewRejectionStep}
         onClose={closeReviewAction}
         onConfirm={confirmReviewAction}
         submitting={submitting}

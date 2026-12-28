@@ -1319,9 +1319,11 @@ const SellerOnboarding = () => {
   }, []);
   const documentUploadsRef = useRef(new WeakMap());
   const kycSavePromiseRef = useRef(null);
+  const businessSaveInFlightRef = useRef(false);
   const documentPollingRef = useRef(new Map());
   const [documentJobs, setDocumentJobs] = useState({});
   const documentSelectionRef = useRef({});
+  const identityPrecheckRef = useRef({ pan: "", aadhaar: "" });
   const changedIdentityNumberRef = useRef({ pan: false, aadhaar: false });
   const [documentUploadStatus, setDocumentUploadStatus] = useState({});
 
@@ -1336,7 +1338,7 @@ const SellerOnboarding = () => {
   });
 
   const rejectedKycFieldsKey = JSON.stringify(
-    flowState?.sellerProfile?.kycRejectedFields || [],
+    flowState?.sellerProfile?.kycRejectedFields || flowState?.kycRejectedFields || [],
   );
   useEffect(() => {
     if (!draftLoaded || flowState?.kycStatus !== "rejected") return;
@@ -1354,6 +1356,29 @@ const SellerOnboarding = () => {
             aadhaarNumber: "Admin requested a corrected Aadhaar number.",
             aadhaarFrontFile: "Upload a corrected Aadhaar front document.",
             aadhaarBackFile: "Upload a corrected Aadhaar back document.",
+          }
+        : {}),
+    }));
+    setProfileErrors((previous) => ({
+      ...previous,
+      ...(rejectedFields.has("gst")
+        ? {
+            gstNumber: "Admin requested a corrected GST number. Enter a valid GST number again.",
+            gstCertificateFile: "Upload a corrected GST certificate.",
+          }
+        : {}),
+      ...(rejectedFields.has("address")
+        ? {
+            businessAddressLine1: "Admin requested a corrected business address.",
+            businessAddressState: "Confirm the corrected business address.",
+            businessAddressCity: "Confirm the corrected business address.",
+            businessAddressPostalCode: "Confirm the corrected business address.",
+          }
+        : {}),
+      ...(rejectedFields.has("documents")
+        ? {
+            addressProofFile: "Upload corrected business address proof.",
+            udyogAadhaarDocumentFile: "Upload corrected business document, if applicable.",
           }
         : {}),
     }));
@@ -1386,6 +1411,7 @@ const SellerOnboarding = () => {
     pickupCountry: "India",
     pickupPostalCode: "",
   });
+  const [pickupSameAsBusiness, setPickupSameAsBusiness] = useState(false);
   const [bankForm, setBankForm] = useState({
     accountHolderName: "",
     accountNumber: "",
@@ -1558,7 +1584,7 @@ const SellerOnboarding = () => {
   const reviewLockedStatusRoute = useMemo(() => {
     // An explicit edit link from the rejected status page must remain editable
     // after reload, even if another status source still reports review locked.
-    if (editSection === "kyc" || editSection === "bank") return null;
+    if (editSection === "kyc" || editSection === "business" || editSection === "bank") return null;
     if (isSellerReviewLocked(flowState)) return getSellerStatusRoute(flowState);
     if (isSellerReviewLocked(targetOrganization))
       return AUTH_ROUTES.SELLER_STATUS_PENDING;
@@ -2297,6 +2323,7 @@ const SellerOnboarding = () => {
       } catch {}
       const canResumeDraft =
         !newRejection &&
+        !editSection &&
         nextStep < 5 &&
         Number.isInteger(savedStep) &&
         savedStep >= 1 &&
@@ -2309,6 +2336,10 @@ const SellerOnboarding = () => {
     }
     if (editSection === "bank") {
       restoreStep(3);
+      return;
+    }
+    if (editSection === "business") {
+      restoreStep(2);
       return;
     }
     const sellerProfile = flowState?.sellerProfile || {};
@@ -2358,7 +2389,14 @@ const SellerOnboarding = () => {
       return;
     }
     if (flowState?.kycStatus === "rejected") {
-      restoreStep(1);
+      const rejectedFields = new Set(
+        flowState?.sellerProfile?.kycRejectedFields || flowState?.kycRejectedFields || [],
+      );
+      restoreStep(
+        ["gst", "address", "documents"].some((field) => rejectedFields.has(field))
+          ? 2
+          : 1,
+      );
       return;
     }
     if (requiresKycRefresh) {
@@ -2450,12 +2488,16 @@ const SellerOnboarding = () => {
           /already linked|already registered|duplicate|already exists/.test(normalizedMessage);
         const isGstInvalid = field === "gstNumber" &&
           (/^not[_\s-]?valid$/i.test(message) || /invalid|not valid/.test(normalizedMessage));
+        const isGenericGstError = field === "gstNumber" &&
+          /something went wrong|validation error|invalid value|please try again/.test(normalizedMessage);
         nextErrors[field] = field === "supportEmail"
           ? "Please enter a valid business official email"
           : isGstDuplicate
             ? "This GST number is already registered."
             : isGstInvalid
               ? "Invalid GST number. Please check and try again."
+              : isGenericGstError
+                ? "This GST number is not valid. Please check and enter a valid GST number."
             : message;
       }
     });
@@ -2485,10 +2527,14 @@ const SellerOnboarding = () => {
     const isGstInvalid = gstError &&
       (/^not[_\s-]?valid$/i.test(String(gstError.message || "").trim()) ||
         /invalid|not valid/.test(gstMessage));
+    const isGenericGstError = gstError &&
+      /something went wrong|validation error|invalid value|please try again/.test(gstMessage);
     toast.error(isGstDuplicate
       ? "This GST number is already registered."
       : isGstInvalid
         ? "Invalid GST number. Please check and try again."
+        : isGenericGstError
+          ? "This GST number is not valid. Please check and enter a valid GST number."
         : parsed.message);
   };
 
@@ -2517,7 +2563,7 @@ const SellerOnboarding = () => {
   const applyAadhaarCachedVerification = async (
     data = {},
     number = "",
-    { showToast = true } = {},
+    { showToast = true, refreshStatus = true } = {},
   ) => {
     const prefill = getAadhaarPrefill(data);
     applyAadhaarPrefill(prefill);
@@ -2544,7 +2590,9 @@ const SellerOnboarding = () => {
     if (showToast) {
       toast.success(data.message || "Aadhaar is already verified.");
     }
-    await dispatch(fetchAuthStatus({ token: onboardingToken })).unwrap();
+    if (refreshStatus) {
+      await dispatch(fetchAuthStatus({ token: onboardingToken })).unwrap();
+    }
   };
 
   const runAadhaarLocalPrecheck = async ({
@@ -2560,6 +2608,7 @@ const SellerOnboarding = () => {
       }),
     ).unwrap();
     const data = getResponseData(response);
+    identityPrecheckRef.current.aadhaar = String(aadhaarNumber || "").replace(/\D/g, "");
 
     if (
       data.aadhaarVerified ||
@@ -2568,6 +2617,7 @@ const SellerOnboarding = () => {
     ) {
       await applyAadhaarCachedVerification(data, aadhaarNumber, {
         showToast: showCachedToast,
+        refreshStatus: showCachedToast,
       });
       return { canProceed: false, data };
     }
@@ -2583,6 +2633,7 @@ const SellerOnboarding = () => {
       }),
     ).unwrap();
     const data = getResponseData(response);
+    identityPrecheckRef.current.pan = String(panNumber || "").trim().toUpperCase();
 
     if (
       data.panVerified ||
@@ -2607,35 +2658,26 @@ const SellerOnboarding = () => {
   const runIdentityLocalPrechecks = async () => {
     const panNumber = kycForm.panNumber.trim();
     const aadhaarNumber = kycForm.aadhaarNumber.trim();
-
-    if (PAN_REGEX.test(panNumber)) {
-      const panPrecheck = await runPanLocalPrecheck({ panNumber });
-      if (!panPrecheck.canProceed && !panPrecheck.data?.panVerified) {
-        return false;
-      }
-      if (!panPrecheck.data?.panVerified && !isPanVerified) {
-        setKycErrors((prev) => ({
-          ...prev,
-          panNumber: "Verify PAN before continuing.",
-        }));
-        toast.error("Verify PAN before continuing.");
-        return false;
-      }
-    }
-
-    if (AADHAAR_REGEX.test(aadhaarNumber)) {
-      const aadhaarPrecheck = await runAadhaarLocalPrecheck({
-        aadhaarNumber,
+    const normalizedPan = panNumber.toUpperCase();
+    const normalizedAadhaar = aadhaarNumber.replace(/\D/g, "");
+    const needsPanPrecheck = PAN_REGEX.test(normalizedPan) && identityPrecheckRef.current.pan !== normalizedPan;
+    const needsAadhaarPrecheck = AADHAAR_REGEX.test(normalizedAadhaar) && identityPrecheckRef.current.aadhaar !== normalizedAadhaar;
+    const [panPrecheck, aadhaarPrecheck] = await Promise.all([
+      needsPanPrecheck ? runPanLocalPrecheck({ panNumber: normalizedPan }) : null,
+      needsAadhaarPrecheck ? runAadhaarLocalPrecheck({
+        aadhaarNumber: normalizedAadhaar,
         referenceId: aadhaarVerification.referenceId,
         showCachedToast: false,
-      });
-      if (
-        !aadhaarPrecheck.canProceed &&
-        !aadhaarPrecheck.data?.aadhaarVerified
-      ) {
-        return false;
-      }
+      }) : null,
+    ]);
+
+    if (panPrecheck && !panPrecheck.canProceed && !panPrecheck.data?.panVerified) return false;
+    if (PAN_REGEX.test(normalizedPan) && !isPanVerified && !panPrecheck?.data?.panVerified) {
+      setKycErrors((prev) => ({ ...prev, panNumber: "Verify PAN before continuing." }));
+      toast.error("Verify PAN before continuing.");
+      return false;
     }
+    if (aadhaarPrecheck && !aadhaarPrecheck.canProceed && !aadhaarPrecheck.data?.aadhaarVerified) return false;
 
     return true;
   };
@@ -3339,12 +3381,37 @@ const SellerOnboarding = () => {
         nextForm.legalBusinessName = nextValue;
         nextForm.displayName = nextValue;
       }
+      if (pickupSameAsBusiness) {
+        nextForm.pickupLine1 = nextForm.businessAddressLine1;
+        nextForm.pickupLine2 = nextForm.businessAddressLine2;
+        nextForm.pickupCity = nextForm.businessAddressCity;
+        nextForm.pickupState = nextForm.businessAddressState;
+        nextForm.pickupCountry = nextForm.businessAddressCountry;
+        nextForm.pickupPostalCode = nextForm.businessAddressPostalCode;
+      }
       return nextForm;
     });
     setProfileErrors((prev) => ({ ...prev, [name]: null }));
     if (name === "gstNumber")
       setKycErrors((prev) => ({ ...prev, gstNumber: null }));
   };
+
+  const handlePickupSameAsBusinessChange = (event) => {
+    const checked = event.target.checked;
+    setPickupSameAsBusiness(checked);
+    if (!checked) return;
+
+    setProfileForm((previous) => ({
+      ...previous,
+      pickupLine1: previous.businessAddressLine1,
+      pickupLine2: previous.businessAddressLine2,
+      pickupCity: previous.businessAddressCity,
+      pickupState: previous.businessAddressState,
+      pickupCountry: previous.businessAddressCountry,
+      pickupPostalCode: previous.businessAddressPostalCode,
+    }));
+  };
+
   const onAddressSelectChange =
     (field, resetFields = []) =>
     (event) => {
@@ -3356,6 +3423,22 @@ const SellerOnboarding = () => {
           (result, childField) => ({ ...result, [childField]: "" }),
           {},
         ),
+        ...(pickupSameAsBusiness && field.startsWith("businessAddress")
+          ? {
+              pickupLine1:
+                field === "businessAddressLine1" ? value : prev.businessAddressLine1,
+              pickupLine2:
+                field === "businessAddressLine2" ? value : prev.businessAddressLine2,
+              pickupCity:
+                field === "businessAddressCity" ? value : prev.businessAddressCity,
+              pickupState:
+                field === "businessAddressState" ? value : prev.businessAddressState,
+              pickupCountry:
+                field === "businessAddressCountry" ? value : prev.businessAddressCountry,
+              pickupPostalCode:
+                field === "businessAddressPostalCode" ? value : prev.businessAddressPostalCode,
+            }
+          : {}),
       }));
       setProfileErrors((prev) => ({
         ...prev,
@@ -3982,10 +4065,12 @@ const SellerOnboarding = () => {
 
   const submitBusinessStep = async (event) => {
     event.preventDefault();
+    if (businessSaveInFlightRef.current) return;
     if (!validateProfile()) {
       setStep(2);
       return;
     }
+    businessSaveInFlightRef.current = true;
     try {
       setPageLoadingMessage("Saving business details...");
       setPageLoading(true);
@@ -4016,6 +4101,7 @@ const SellerOnboarding = () => {
     } catch (error) {
       handleOnboardingError(error, "Unable to save business details", 2);
     } finally {
+      businessSaveInFlightRef.current = false;
       setPageLoading(false);
     }
   };
@@ -4251,7 +4337,33 @@ const SellerOnboarding = () => {
     }
   };
 
-  if (step === 5 && editSection !== "kyc" && editSection !== "bank") {
+  const stepRejections =
+    flowState?.organization?.stepRejections ||
+    flowState?.sellerProfile?.metadata?.stepRejections ||
+    {};
+  const businessRejectionMessage = [
+    stepRejections.gst,
+    stepRejections.address,
+    stepRejections.documents,
+  ]
+    .map((message) => String(message || "").trim())
+    .filter(Boolean)
+    .join(" ") ||
+    (editSection === "business"
+      ? flowState?.organization?.rejectionReason ||
+        flowState?.sellerProfile?.organizationRejectionReason ||
+        flowState?.kycRejectionReason ||
+        flowState?.sellerProfile?.kycRejectionReason ||
+        flowState?.sellerProfile?.rejectionReason ||
+        "Please review and update the rejected business details."
+      : "");
+
+  if (
+    step === 5 &&
+    editSection !== "kyc" &&
+    editSection !== "business" &&
+    editSection !== "bank"
+  ) {
     return <Navigate to={getSellerStatusRoute(flowState)} replace />;
   }
 
@@ -4729,6 +4841,14 @@ const SellerOnboarding = () => {
               }}
               className={ONBOARDING_CARD_CLASS}
             >
+              {editSection === "business" && businessRejectionMessage && (
+                <div
+                  role="alert"
+                  className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+                >
+                  Business details need updates: {businessRejectionMessage}
+                </div>
+              )}
               <OnboardingSection number="01" title="Business Details">
                 <div className="grid w-full grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2">
                   <div>
@@ -4781,7 +4901,7 @@ const SellerOnboarding = () => {
                       ref={gstNumberRef}
                       name="gstNumber"
                       placeholder="GST Number"
-                      className={STEP_ONE_INPUT_CLASS}
+                      className={`${STEP_ONE_INPUT_CLASS}${editSection === "business" && (flowState?.sellerProfile?.kycRejectedFields || flowState?.kycRejectedFields || []).includes("gst") ? " border-red-500 ring-1 ring-red-300" : ""}`}
                       value={profileForm.gstNumber}
                       onChange={onProfileChange}
                       maxLength={15}
@@ -4962,7 +5082,7 @@ const SellerOnboarding = () => {
                       required
                       file={profileForm.gstCertificateFile}
                       existingUrl={documentUrls.gstCertificateUrl}
-                      error={profileErrors.gstCertificateFile}
+                      error={profileErrors.gstCertificateFile || (editSection === "business" && (flowState?.sellerProfile?.kycRejectedFields || flowState?.kycRejectedFields || []).includes("gst") ? "Admin requested a corrected GST certificate." : "")}
                       accept={KYC_DOCUMENT_ACCEPT}
                       onDrop={onGstCertificateDrop}
                       onChange={onGstCertificateFileChange}
@@ -4979,7 +5099,7 @@ const SellerOnboarding = () => {
                       accept={KYC_DOCUMENT_ACCEPT}
                       onDrop={onKycDocumentDrop("addressProofFile")}
                       onChange={onKycDocumentFileChange("addressProofFile")}
-                      emptyText="Drag address proof here (must match your GST Certificate address)"
+                      emptyText="Upload PAN card or business licence as address proof (must match your GST Certificate address)"
                     />
 
                     <DocumentUploadField
@@ -5181,6 +5301,16 @@ const SellerOnboarding = () => {
 
                   <OnboardingGridDivider number="04" title="Pickup Address" />
 
+                  <label className="md:col-span-2 flex items-center gap-2 text-sm font-medium text-[#484555]">
+                    <input
+                      type="checkbox"
+                      checked={pickupSameAsBusiness}
+                      onChange={handlePickupSameAsBusinessChange}
+                      className="h-4 w-4 accent-[#082f91]"
+                    />
+                    Same as Business Address
+                  </label>
+
                   <div className="md:col-span-2">
                     <label className="mb-[6px] block text-[13px] font-medium leading-[17px] text-[#484555]">
                       Pickup Address Line 1 {STEP_ONE_REQUIRED}
@@ -5193,6 +5323,7 @@ const SellerOnboarding = () => {
                       value={profileForm.pickupLine1}
                       onChange={onProfileChange}
                       maxLength={ADDRESS_LINE_MAX_LENGTH}
+                      disabled={pickupSameAsBusiness}
                       required
                     />
                     <div
@@ -5227,6 +5358,7 @@ const SellerOnboarding = () => {
                       value={profileForm.pickupLine2}
                       onChange={onProfileChange}
                       maxLength={ADDRESS_LINE_MAX_LENGTH}
+                      disabled={pickupSameAsBusiness}
                     />
                     <div
                       id="pickupLine2-count"
@@ -5283,7 +5415,7 @@ const SellerOnboarding = () => {
                       ])}
                       loading={pickupStates.loading}
                       error={pickupStates.error}
-                      disabled={!pickupCountryId}
+                      disabled={pickupSameAsBusiness || !pickupCountryId}
                       required
                     />
                     {profileErrors.pickupState && (
@@ -5304,6 +5436,7 @@ const SellerOnboarding = () => {
                       className={STEP_ONE_INPUT_CLASS}
                       value={profileForm.pickupCity}
                       onChange={onProfileChange}
+                      disabled={pickupSameAsBusiness}
                       required
                     />
                     <div
@@ -5336,6 +5469,7 @@ const SellerOnboarding = () => {
                       className={STEP_ONE_INPUT_CLASS}
                       value={profileForm.pickupPostalCode}
                       onChange={onProfileChange}
+                      disabled={pickupSameAsBusiness}
                       inputMode="numeric"
                       pattern="[1-9][0-9]{5}"
                       maxLength={6}

@@ -858,10 +858,6 @@ export const useAuthFlow = ({
         return;
       }
 
-      if (!requireTermsAgreement(AUTH_FORM_TYPES.FORGOT_PASSWORD)) {
-        return;
-      }
-
       try {
         setFormAnimation("loading");
         setIsLoading(true);
@@ -911,7 +907,6 @@ export const useAuthFlow = ({
       dispatch,
       formFields,
       navigate,
-      requireTermsAgreement,
       sellerPanel,
       setInlineError,
       validateFields,
