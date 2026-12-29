@@ -1472,7 +1472,7 @@ const DealManagement = () => {
                 name="title"
                 maxLength={200}
                 minLength={2}
-                limitMessage="Deal title must be between 2 and 150 characters."
+                limitMessage="Deal title must be between 2 and 200 characters."
                 value={form.title}
                 onChange={(event) => setField("title", event.target.value)}
                 error={formik.touched.title ? formik.errors.title : ""}

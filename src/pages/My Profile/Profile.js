@@ -197,6 +197,10 @@ const EditableField = ({
   inputRef,
   type = "text",
   placeholder,
+  helperText,
+  maxLength,
+  minLength,
+  limitMessage,
 }) => {
   const isEditableNow = isEditing && !disabled;
   const isDisabledInEditMode = isEditing && disabled;
@@ -219,6 +223,10 @@ const EditableField = ({
       disabled={disabled}
       placeholder={placeholder}
       rows={rows}
+      helperText={helperText}
+      maxLength={maxLength}
+      minLength={minLength}
+      limitMessage={limitMessage}
       className={className}
       inputClassName={inputClass}
       inputRef={inputRef}
@@ -508,6 +516,12 @@ const Profile = () => {
   };
 
   const handleUpdate = async () => {
+    const description = String(formData.sellerProfile?.description || "").trim();
+    if (SELLER_ROLES.has(formData.role) && (description.length < 20 || description.length > 2000)) {
+      toast.error("Description must be 20–2000 characters");
+      return;
+    }
+
     const businessWebsite = String(
       formData.sellerProfile?.businessWebsite || "",
     ).trim();
@@ -956,6 +970,10 @@ const Profile = () => {
                   isEditing={isEditing}
                   multiline
                   rows={5}
+                  maxLength={2000}
+                  minLength={20}
+                  helperText="Description must be 20–2000 characters."
+                  limitMessage="Description limit reached (2000 characters)."
                   className={FIELD_COL_SPAN_12}
                 />
               </FieldGrid>

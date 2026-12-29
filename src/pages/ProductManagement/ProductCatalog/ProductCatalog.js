@@ -44,6 +44,7 @@ import {
   DataTable,
   ImageThumbnail,
   PageHeader,
+  BulkActionBar,
 } from "../../../components/Shared";
 import ConfirmModal from "../../../components/Shared/ConfirmModal";
 import { getProductImages } from "../../../_helpers/productMedia";
@@ -1213,31 +1214,6 @@ const ProductCatalog = () => {
           />
         </section>
 
-        {/* Selected Product Indication */}
-        {selectedRow.length > 0 && (
-          <div className="mx-4 my-3 flex items-center justify-between rounded-lg  bg-[var(--admin-gold-soft)] border border-[var(--admin-line)] px-4 py-2.5 shadow-sm">
-            <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--admin-gold)] text-xs font-bold text-white">
-                {selectedRow.length}
-              </span>
-
-              <span className="text-sm font-semibold text-[var(--admin-navy)]">
-                {selectedRow.length === 1
-                  ? "1 Product Selected"
-                  : `${selectedRow.length} Products Selected`}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setSelectedRow([])}
-              className="rounded-md px-2.5 py-1 text-xs font-medium text-gray-600 transition hover:bg-white hover:text-[var(--admin-navy)]"
-            >
-              Clear selection
-            </button>
-          </div>
-        )}
-
         <section>
           <DataTable
             columns={productColumns}
@@ -1255,6 +1231,17 @@ const ProductCatalog = () => {
             selectedKeys={selectedRow}
             exportConfig={null}
             onSelectionChange={setSelectedRow}
+            bulkActionBar={
+              <BulkActionBar
+                selectedCount={selectedRow.length}
+                totalCount={(apiRes?.list || []).length}
+                onClear={() => setSelectedRow([])}
+                module="products"
+              />
+            }
+            onRowClick={(product) =>
+              navigate(`/app/product-catalog/view/${product?._id}`)
+            }
             rowKey={(product) => product?._id || product?.id}
             emptyText="No products found."
             requiredModule="products"
