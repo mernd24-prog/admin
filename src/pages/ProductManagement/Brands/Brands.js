@@ -14,7 +14,6 @@ import {
 import SearchComponent from "../../../components/Atoms/New Table/NewTable";
 import PermissionGuard from "../../../components/Atoms/PermissionGuard/PermissionGuard";
 import { ACTIONS } from "../../../_helpers/usePermission";
-import ToggleButton from "../../../components/Atoms/ToggleButton/ToggleButton";
 import ImageUpload from "../../../components/Atoms/ImageGallery/ImageUpload";
 import { uploadFile } from "../../../_helpers/globalFunctions";
 import { useListPage } from "../../../hooks/useListPage";
@@ -36,7 +35,7 @@ import {
   MdImage,
   MdClose,
 } from "react-icons/md";
-import { ButtonLoader } from "../../../components/Loader/Loader";
+import { fetchAllBrands } from "./fetchAllBrands";
 import DefaultModal from "../../../components/Atoms/Modal/DefaultRightSideModal";
 import Input from "../../../components/Atoms/Input/Input";
 import FormSection from "../../../components/Atoms/FormSection/FormSection";
@@ -184,10 +183,10 @@ const Brands = () => {
   const [uploadingType, setUploadingType] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [logoPreview, setLogoPreview] = useState("");
-  const [logoError, setLogoError] = useState(false);
   const [brands, setBrands] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
+  const latestListRequest = useRef(0);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS);
 
@@ -227,7 +226,6 @@ const Brands = () => {
       const url = await uploadFile(file, type);
       setFormData((prev) => ({ ...prev, logo: url }));
       setLogoPreview(URL.createObjectURL(file));
-      setLogoError(false);
       setErrors((prev) => ({ ...prev, logo: undefined }));
       toast.success("Image uploaded");
     } catch (error) {
@@ -237,65 +235,52 @@ const Brands = () => {
     }
   };
 
+  const fetchBrandPage = useCallback(
+    (page, size) => {
+      const approval = appliedFilters.approvalStatus?.value;
+      return dispatch(
+        getBrandList({
+          page,
+          size,
+          keyWord: appliedFilters.search,
+          searchFields: "name",
+          approvalStatus: approval === "All" ? undefined : approval,
+          dateFrom: appliedFilters.dateFrom,
+          dateTo: appliedFilters.dateTo,
+        }),
+      ).unwrap();
+    },
+    [dispatch, appliedFilters],
+  );
+
   const fetchList = useCallback(async () => {
+    const requestId = ++latestListRequest.current;
     setLoading(true);
 
     try {
-      // const activationValue = appliedFilters?.activationStatus?.value;
-      const approvalValue = appliedFilters?.approvalStatus?.value;
-
-      const res = await dispatch(
-        getBrandList({
-          page: list.page,
-          size: list.pageSize || 10,
-
-          keyWord: appliedFilters?.search || "",
-          searchFields: "name",
-
-          select:
-            "name isDisable createdAt logo  approvalStatus needsApprovalReview active",
-
-          // sortBy: list.sortKey || "name",
-          // sortOrder: list.sortDir || "asc",
-
-          // ...(activationValue === "Active" ? { isDisable: false } : {}),
-
-          // ...(activationValue === "Inactive" ? { isDisable: true } : {}),
-
-          ...(approvalValue && approvalValue !== "All"
-            ? { approvalStatus: approvalValue }
-            : {}),
-
-          ...(appliedFilters?.dateFrom
-            ? { dateFrom: appliedFilters.dateFrom }
-            : {}),
-
-          ...(appliedFilters?.dateTo ? { dateTo: appliedFilters.dateTo } : {}),
-        }),
-      ).unwrap();
-
+      const res = await fetchBrandPage(list.page, list.pageSize);
+      if (requestId !== latestListRequest.current) return;
       const data = res?.data || {};
 
       setBrands(data?.list || []);
       setTotal(data?.total || 0);
     } catch (err) {
-      toast.error(err?.message || "Failed to fetch brands");
+      if (requestId === latestListRequest.current) {
+        toast.error(
+          typeof err === "string" ? err : err?.message || "Failed to fetch brands",
+        );
+      }
     } finally {
-      setLoading(false);
+      if (requestId === latestListRequest.current) setLoading(false);
     }
-  }, [
-    dispatch,
-    list.page,
-    list.pageSize,
-    list.sortKey,
-    list.sortDir,
-    appliedFilters,
-  ]);
+  }, [fetchBrandPage, list.page, list.pageSize]);
 
   useEffect(() => {
     fetchList();
   }, [fetchList]);
+
   useEffect(() => {
+    if (filters === appliedFilters) return;
     const delay = filters.search !== appliedFilters.search ? 300 : 0;
 
     const timer = setTimeout(() => {
@@ -304,10 +289,20 @@ const Brands = () => {
     }, delay);
 
     return () => clearTimeout(timer);
-  }, [filters]);
+  }, [filters, appliedFilters, list.setPage]);
+
   const handleSearchApply = () => {
     setAppliedFilters(filters);
     list.setPage(1);
+  };
+
+  const handleRefresh = () => {
+    list.clearSelection();
+    if (filters !== appliedFilters) {
+      handleSearchApply();
+      return;
+    }
+    return fetchList();
   };
 
   const clearFilters = () => {
@@ -334,7 +329,6 @@ const Brands = () => {
     setModalMode(null);
     setFormData(EMPTY_FORM);
     setLogoPreview("");
-    setLogoError(false);
     setErrors({});
   };
 
@@ -393,7 +387,7 @@ const Brands = () => {
         toast.error(err?.message || "Failed to update status");
       }
     },
-    [dispatch],
+    [dispatch, fetchList],
   );
 
   const handleDeleteConfirm = async () => {
@@ -569,6 +563,9 @@ const Brands = () => {
             dateTo={true}
             applyFilters={handleSearchApply}
             handleSearchRemove={clearFilters}
+            onRefresh={handleRefresh}
+            refreshLoading={loading}
+            loading={loading || saving || deleting}
             isSearchDown={false}
             defaultSearchOpen={true}
             compactFilterBar={true}
@@ -578,8 +575,10 @@ const Brands = () => {
             filterGridClassName="grid-cols-1 sm:grid-cols-2 lg:grid-cols-7"
             searchActions={
               <ExportButton
-                data={brands}
+                loadRows={() => fetchAllBrands(fetchBrandPage)}
                 filename="brands"
+                format="excel"
+                sheetName="Brands"
                 columns={BASE_COLUMNS}
                 requiredModule="brands"
               />
@@ -795,8 +794,7 @@ const Brands = () => {
                 onChange={(file) => handleBrandImageUpload(file, "BRANDS")}
                 onRemove={() => {
                   if (savingRef.current) return;
-                                setLogoPreview("");
-                  setLogoError(false);
+                  setLogoPreview("");
                   setFormData((prev) => ({
                     ...prev,
                     logo: "",

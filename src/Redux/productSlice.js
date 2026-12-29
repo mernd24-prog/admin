@@ -587,7 +587,11 @@ export const getBrandList = createApiThunkPrivate(
   "GET",
   true,
   {
-    transformParams: (params = {}) => toListParams(params),
+    transformParams: (params = {}) => ({
+      ...toListParams(params),
+      ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),
+      ...(params.dateTo ? { dateTo: params.dateTo } : {}),
+    }),
   },
 );
 export const createBrand = createApiThunkPrivate(

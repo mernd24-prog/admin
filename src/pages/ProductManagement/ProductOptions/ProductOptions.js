@@ -17,12 +17,20 @@ import {
   ConfirmModal,
   ExportButton,
 } from "../../../components/Shared";
+import FilterSelect from "../../../components/Atoms/FilterSelect/FilterSelect";
+import FormInput from "../../../components/Atoms/FormInput/FormInput";
 import PermissionGuard from "../../../components/Atoms/PermissionGuard/PermissionGuard";
 import { ACTIONS } from "../../../_helpers/usePermission";
 import ToggleButton from "../../../components/Atoms/ToggleButton/ToggleButton";
 import { useListPage } from "../../../hooks/useListPage";
 import useDropdownOptions from "../../../hooks/useDropdownOptions";
 import DefaultModal from "../../../components/Atoms/Modal/DefaultRightSideModal";
+
+const FIELD_LIMITS = { name: 50, description: 500 };
+const LIMIT_MESSAGES = {
+  name: `Name cannot exceed ${FIELD_LIMITS.name} characters.`,
+  description: `Description cannot exceed ${FIELD_LIMITS.description} characters.`,
+};
 
 const DISPLAY_TYPE_META = {
   button: { label: "Button", color: "bg-blue-100 text-blue-700" },
@@ -31,13 +39,6 @@ const DISPLAY_TYPE_META = {
   radio: { label: "Radio", color: "bg-purple-100 text-purple-700" },
   thumbnail: { label: "Thumbnail", color: "bg-yellow-100 text-yellow-700" },
 };
-
-const slugify = (value = "") =>
-  String(value || "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 
 const emptyForm = {
   name: "",
@@ -74,7 +75,7 @@ export default function ProductOptions() {
     defaultSortDir: "desc",
   });
 
-  const selector = useSelector((s) => s.adminCore);
+  const platformOptions = useSelector((s) => s.adminCore.platformOptionsData);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
@@ -88,16 +89,15 @@ export default function ProductOptions() {
     activationStatus: { value: "All", label: "All" },
   });
   const displayTypes = useDropdownOptions("product-option-display-types");
-  const { toQueryParams, setSearch, setFilter, clearFilters, setPage } = list;
+  const { toQueryParams, setSearch, setFilter, clearFilters, clearSearch } = list;
 
-  const storeItems = getListPayload(selector?.platformOptionsData);
-  const [items, setItems] = useState(storeItems);
-  const total = getTotal(selector?.platformOptionsData, items.length);
-  const loading = selector?.loading;
+  const [items, setItems] = useState(() => getListPayload(platformOptions));
+  const total = getTotal(platformOptions, items.length);
+  const loading = Boolean(platformOptions?.loading);
 
   useEffect(() => {
-    setItems(storeItems);
-  }, [selector?.platformOptionsData]);
+    setItems(getListPayload(platformOptions));
+  }, [platformOptions]);
 
   const load = useCallback(() => {
     const params = toQueryParams();
@@ -113,10 +113,22 @@ export default function ProductOptions() {
     ).unwrap();
   }, [dispatch, toQueryParams]);
 
-  useEffect(() => {
+  const handleRefresh = useCallback(async () => {
     setSelectedKeys([]);
-    load();
+    try {
+      await load();
+    } catch (err) {
+      toast.error(
+        typeof err === "string"
+          ? err
+          : err?.message || "Failed to load option masters",
+      );
+    }
   }, [load]);
+
+  useEffect(() => {
+    handleRefresh();
+  }, [handleRefresh]);
 
   // Automatic search & filter handling when search input or status filter changes
   useEffect(() => {
@@ -155,8 +167,7 @@ export default function ProductOptions() {
       activationStatus: { value: "All", label: "All" },
     });
     clearFilters();
-    setSearch("");
-    setPage(1);
+    clearSearch();
   };
 
   const handleBulkAction = async (action, rows) => {
@@ -207,7 +218,7 @@ export default function ProductOptions() {
     setEditing(row);
     setForm({
       name: row.name || "",
-      slug: row.slug || slugify(row.name),
+      slug: row.slug || "",
       displayType: row.displayType || "dropdown",
       description: row.description || "",
       active: row.active !== false,
@@ -220,11 +231,21 @@ export default function ProductOptions() {
     setEditing(null);
   };
 
+  const handleInputChange = ({ target: { name, value } }) => {
+    setForm((current) => ({ ...current, [name]: value }));
+    if (errors[name]) {
+      setErrors((current) => ({ ...current, [name]: undefined }));
+    }
+  };
+
   const validate = () => {
     const e = {};
     if (!form.name.trim()) e.name = "Name is required";
+    else if (form.name.length > FIELD_LIMITS.name) e.name = LIMIT_MESSAGES.name;
     if (form.slug && !/^[a-z0-9-]+$/.test(form.slug))
       e.slug = "Use lowercase letters, numbers, and hyphens only";
+    if (form.description.length > FIELD_LIMITS.description)
+      e.description = LIMIT_MESSAGES.description;
     setErrors(e);
     return !Object.keys(e).length;
   };
@@ -246,9 +267,11 @@ export default function ProductOptions() {
       } else {
         await dispatch(createPlatformOption(form)).unwrap();
         toast.success("Option master created");
+        handleSearchClear();
+        list.setSort("createdAt", "desc");
       }
       closeModal();
-      await load();
+      if (editing) await load();
     } catch (err) {
       toast.error(err?.message || "Save failed");
     } finally {
@@ -370,21 +393,6 @@ export default function ProductOptions() {
         ),
       },
       {
-        key: "approvalStatus",
-        label: "Approval",
-        render: (value, row) => {
-          const status =
-            value || (row.submittedBySellerId ? "pending" : "approved");
-          return (
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-semibold ${status === "approved" ? "bg-emerald-100 text-emerald-700" : status === "rejected" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}
-            >
-              {status}
-            </span>
-          );
-        },
-      },
-      {
         key: "active",
         label: "Active",
         render: (_, row) => (
@@ -420,6 +428,8 @@ export default function ProductOptions() {
             <ExportButton
               data={exportData}
               filename="product-option-masters"
+              format="excel"
+              sheetName="Product Option Masters"
               columns={columns}
               requiredModule="products"
             />
@@ -448,6 +458,9 @@ export default function ProductOptions() {
             ]}
             applyFilters={() => {}}
             handleSearchRemove={handleSearchClear}
+            onRefresh={handleRefresh}
+            refreshLoading={loading}
+            loading={loading || saving}
             isActionButton={true}
             isStatusAction={true}
             handleAction={handleBulkAction}
@@ -551,151 +564,91 @@ export default function ProductOptions() {
             </div>
 
             <div className="space-y-4">
-              {/* Name */}
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-[#1E293B]">
-                  Name <span className="text-red-500">*</span>
-                </label>
+              <FormInput
+                label="Name"
+                name="name"
+                autoFocus
+                required
+                value={form.name}
+                onChange={handleInputChange}
+                maxLength={FIELD_LIMITS.name}
+                limitMessage={LIMIT_MESSAGES.name}
+                error={errors.name}
+                placeholder="e.g. Color, Size, RAM, Material"
+              />
 
-                <input
-                  autoFocus
-                  value={form.name}
-                  onChange={(e) =>
-                    setForm((f) => ({
-                      ...f,
-                      name: e.target.value,
-                      slug: f.slug || slugify(e.target.value),
-                    }))
-                  }
-                  placeholder="e.g. Color, Size, RAM, Material"
-                  className={`w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:ring-2 ${
-                    errors.name
-                      ? "border-red-400 focus:border-red-400 focus:ring-red-100"
-                      : "border-gray-300 focus:border-[var(--admin-gold)] focus:ring-[var(--admin-gold)]/20"
-                  }`}
-                />
-
-                {errors.name && (
-                  <p className="mt-1.5 text-xs text-red-500">{errors.name}</p>
-                )}
-              </div>
-
-              {/* Slug */}
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-[#1E293B]">
-                  Slug
-                </label>
-
-                <input
-                  value={form.slug}
-                  onChange={(e) =>
-                    setForm((f) => ({
-                      ...f,
-                      slug: slugify(e.target.value),
-                    }))
-                  }
-                  placeholder="e.g. size, color, storage"
-                  className={`w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:ring-2 ${
-                    errors.slug
-                      ? "border-red-400 focus:border-red-400 focus:ring-red-100"
-                      : "border-gray-300 focus:border-[var(--admin-gold)] focus:ring-[var(--admin-gold)]/20"
-                  }`}
-                />
-
-                {errors.slug && (
-                  <p className="mt-1.5 text-xs text-red-500">{errors.slug}</p>
-                )}
-              </div>
+              <FormInput
+                label="Slug"
+                name="slug"
+                value={form.slug}
+                onChange={handleInputChange}
+                error={errors.slug}
+                placeholder="e.g. sleeve-length"
+              />
             </div>
           </div>
 
           {/* ==================== Display Type ==================== */}
           <div className="rounded-xl border border-gray-200 bg-white p-4">
             <div className="mb-4">
-              <h3 className="text-sm font-semibold text-[#1E293B]">
+              <label
+                htmlFor="displayType"
+                className="block text-sm font-semibold text-[#1E293B]"
+              >
                 Display Type
-              </h3>
+              </label>
               <p className="mt-1 text-xs text-gray-500">
                 Choose how values appear on product and variant forms.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {displayTypes.options.map((dt) => {
-                const isSelected = form.displayType === dt.value;
-
-                return (
-                  <button
-                    key={dt.value}
-                    type="button"
-                    onClick={() =>
-                      setForm((f) => ({
-                        ...f,
-                        displayType: dt.value,
-                      }))
-                    }
-                    className={`rounded-lg border px-3 py-2.5 text-left text-sm transition ${
-                      isSelected
-                        ? "border-[var(--admin-gold)] bg-[var(--admin-gold)]/10 font-medium text-[var(--admin-navy)]"
-                        : "border-gray-300 bg-white text-gray-700 hover:border-[var(--admin-gold)] hover:bg-gray-50"
-                    }`}
-                  >
-                    {dt.label}
-                  </button>
-                );
-              })}
-            </div>
+            <FilterSelect
+              name="displayType"
+              options={displayTypes.options}
+              value={
+                displayTypes.options.find(
+                  (option) => option.value === form.displayType,
+                ) || null
+              }
+              onChange={(option) =>
+                setForm((f) => ({ ...f, displayType: option.value }))
+              }
+              placeholder="Select display type"
+              isSearchable={false}
+              isClearable={false}
+              isLoading={displayTypes.loading}
+              error={displayTypes.error}
+            />
           </div>
 
           {/* ==================== Description ==================== */}
           <div className="rounded-xl border border-gray-200 bg-white p-4">
             <div className="mb-4">
-              <h3 className="text-sm font-semibold text-[#1E293B]">
+              <label
+                htmlFor="description"
+                className="block text-sm font-semibold text-[#1E293B]"
+              >
                 Description
-              </h3>
+              </label>
               <p className="mt-1 text-xs text-gray-500">
                 Add an optional description to explain this option.
               </p>
             </div>
 
-            <textarea
+            <FormInput
+              name="description"
+              type="textarea"
               rows={3}
               value={form.description}
-              onChange={(e) =>
-                setForm((f) => ({
-                  ...f,
-                  description: e.target.value,
-                }))
-              }
+              onChange={handleInputChange}
+              maxLength={FIELD_LIMITS.description}
+              limitMessage={LIMIT_MESSAGES.description}
+              error={errors.description}
               placeholder="e.g. Available color options for this product"
-              className="w-full resize-none rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[var(--admin-gold)] focus:ring-2 focus:ring-[var(--admin-gold)]/20"
             />
           </div>
 
           {/* ==================== Status ==================== */}
-          <div className="rounded-xl border border-gray-200 bg-white p-4">
-            <div className="flex items-center justify-between">
-              <div className="pr-4">
-                <h3 className="text-sm font-semibold text-[#1E293B]">
-                  Option Status
-                </h3>
-
-                <p className="mt-1 text-xs text-gray-500">
-                  Enable or disable this option for sellers.
-                </p>
-              </div>
-
-              <ToggleButton
-                isToggle={form.active}
-                handleClick={() =>
-                  setForm((f) => ({
-                    ...f,
-                    active: !f.active,
-                  }))
-                }
-              />
-            </div>
-          </div>
         </div>
       </DefaultModal>
       <ConfirmModal

@@ -1,14 +1,10 @@
-import React, { useMemo, useRef, useState } from "react";
-import { MdFileDownload } from "react-icons/md";
+import React, { useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import PermissionGuard from "../Atoms/PermissionGuard/PermissionGuard";
-import DefaultMiddleModal from "../Atoms/Modal/DefaultMiddleModal ";
-import Input from "../Atoms/Input/Input";
 import {
   exportToCsv,
-  exportToExcel,
   exportToExcelWorkbook,
   findDuplicateRows,
   parseImportFile,
@@ -30,6 +26,7 @@ const MaybeGuard = ({ module, action, scope = "any", children }) => {
 
 export const ExportButton = ({
   data = [],
+  loadRows,
   selectedData = [],
   columns = [],
   filename = "export",
@@ -44,23 +41,27 @@ export const ExportButton = ({
   sheetName = "Data",
   icon,
 }) => {
-  const rows = selectedData.length ? selectedData : data;
+  const [exporting, setExporting] = useState(false);
 
   const exportRows = async () => {
-    if (!rows.length) {
-      toast.error("No records available to export");
-      return;
-    }
-
-    // Custom export takes precedence when supplied.
-    const customExport = onExport || onClick;
-
-    if (customExport) {
-      await customExport(rows, columns);
-      return;
-    }
-
+    if (exporting) return;
     try {
+      let rows = selectedData.length ? selectedData : data;
+      if (loadRows) {
+        setExporting(true);
+        rows = await loadRows();
+      }
+      if (!rows?.length) {
+        toast.error("No records available to export");
+        return;
+      }
+
+      const customExport = onExport || onClick;
+      if (customExport) {
+        await customExport(rows, columns);
+        return;
+      }
+
       const filenameWithExtension = `${filename}.${format === "excel" ? "xlsx" : "csv"}`;
 
       if (format === "excel") {
@@ -91,7 +92,13 @@ export const ExportButton = ({
         `${rows.length} record${rows.length === 1 ? "" : "s"} exported`,
       );
     } catch (error) {
-      toast.error(error?.message || "Failed to export records");
+      toast.error(
+        typeof error === "string"
+          ? error
+          : error?.message || "Failed to export records",
+      );
+    } finally {
+      if (loadRows) setExporting(false);
     }
   };
 
@@ -104,6 +111,8 @@ export const ExportButton = ({
       <button
         type="button"
         onClick={exportRows}
+        disabled={exporting}
+        aria-busy={exporting}
         className="admin-btn-secondary"
       >
         {icon || (
@@ -113,7 +122,7 @@ export const ExportButton = ({
             className="shrink-0 text-[var(--admin-blue)]"
           />
         )}
-        {label || "Export"}
+        {exporting ? "Exporting…" : label || "Export"}
       </button>
     </MaybeGuard>
   );
@@ -134,12 +143,6 @@ export const ImportButton = ({
 }) => {
   const fileInputRef = useRef(null);
   const [loading, setLoading] = useState(false);
-  const [rows, setRows] = useState([]);
-
-  const duplicateRows = useMemo(
-    () => findDuplicateRows(rows, duplicateKey),
-    [duplicateKey, rows],
-  );
 
   const handleImportClick = () => {
     if (loading || importing) return;
@@ -203,8 +206,6 @@ export const ImportButton = ({
             }
           })
         : [];
-
-      setRows(parsedRows);
 
       if (rowErrors.length > 0) {
         toast.error(`Import cancelled: ${rowErrors.length} invalid row(s).`);
