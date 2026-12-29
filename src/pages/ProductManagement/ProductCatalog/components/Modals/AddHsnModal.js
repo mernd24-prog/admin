@@ -1,3 +1,4 @@
+import { requireGstRate, isValidGstRate } from "../../../../../utils/gstRate";
 import React, { useEffect } from "react";
 import { useFormik } from "formik";
 import { toast } from "sonner";
@@ -46,7 +47,7 @@ const AddHsnModal = ({
     enableReinitialize: true,
     onSubmit: async (values, { resetForm: resetFormikForm }) => {
       try {
-        const gstRate = Number(values.gstRate || 0);
+        const gstRate = requireGstRate(values.gstRate, "HSN GST rate");
         const cessRate = Number(values.cessRate || 0);
         const created = await handleSubmit({
           ...values,
@@ -81,7 +82,7 @@ const AddHsnModal = ({
       const gstRate =
         initialData.gstRate ??
         initialData.IGST ??
-        Number(initialData.CGST || 0) + Number(initialData.SGST || 0);
+        (initialData.CGST != null && initialData.SGST != null ? Number(initialData.CGST) + Number(initialData.SGST) : "");
       const cessRate = initialData.cessRate ?? initialData.additionalTax ?? 0;
 
       formik.setValues({
@@ -196,11 +197,11 @@ const AddHsnModal = ({
                   Tax split preview
                 </p>
                 <p className="mt-1">
-                  Inter-state: IGST {Number(formik.values.gstRate || 0)}%
+                  Inter-state: IGST {isValidGstRate(formik.values.gstRate) ? Number(formik.values.gstRate) : "—"}%
                   <span className="mx-2 text-gray-300">|</span>
                   Intra-state: CGST{" "}
-                  {Number(formik.values.gstRate || 0) / 2}% + SGST{" "}
-                  {Number(formik.values.gstRate || 0) / 2}%
+                  {isValidGstRate(formik.values.gstRate) ? Number(formik.values.gstRate) / 2 : "—"}% + SGST{" "}
+                  {isValidGstRate(formik.values.gstRate) ? Number(formik.values.gstRate) / 2 : "—"}%
                 </p>
                 <p className="mt-1 text-xs text-gray-500">
                   The applicable split is selected automatically from the place

@@ -1,3 +1,4 @@
+import { requireGstRate } from "../utils/gstRate";
 import { createSlice } from "@reduxjs/toolkit";
 import { createApiThunkPrivate, createExtraReducersForThunk } from "../_helpers/ApiThunk";
 import { ENDPOINTS } from "../_helpers/endpoints";
@@ -287,7 +288,7 @@ const toProductVariantBody = (payload = {}) => ({
 const toHsnCodeBody = (payload = {}) => ({
   ...(payload.code !== undefined ? { code: String(payload.code) } : {}),
   ...(payload.description !== undefined ? { description: payload.description } : {}),
-  ...(toNum(firstDefined(payload.gstRate, payload.IGST, payload.gst_rate)) !== undefined ? { gstRate: toNum(firstDefined(payload.gstRate, payload.IGST, payload.gst_rate)) } : {}),
+  ...(["gstRate", "IGST", "gst_rate"].some((key) => Object.hasOwn(payload, key)) ? { gstRate: requireGstRate(payload.gstRate ?? payload.IGST ?? payload.gst_rate, "HSN GST rate") } : {}),
   ...(toNum(firstDefined(payload.cessRate, payload.additionalTax, payload.cess_rate)) !== undefined ? { cessRate: toNum(firstDefined(payload.cessRate, payload.additionalTax, payload.cess_rate)) } : {}),
   ...(payload.taxType !== undefined ? { taxType: payload.taxType } : {}),
   ...(payload.exempt !== undefined ? { exempt: Boolean(payload.exempt) } : {}),

@@ -1,3 +1,4 @@
+import { requireGstRate } from "../../../utils/gstRate";
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useCallback, useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
@@ -239,7 +240,7 @@ const HsnCode = () => {
   /* ==================== CREATE / UPDATE ==================== */
 
   const handleHsnSubmit = async (values) => {
-    const gstRate = Number(values.gstRate ?? values.IGST ?? 0);
+    const gstRate = requireGstRate(values.gstRate ?? values.IGST, "HSN GST rate");
     const cessRate = Number(values.cessRate ?? values.additionalTax ?? 0);
     const payload = {
       code: values.code.trim(),
@@ -374,7 +375,7 @@ const HsnCode = () => {
             gstRate:
               row.gstRate ??
               row.IGST ??
-              Number(row.CGST || 0) + Number(row.SGST || 0),
+              (row.CGST != null && row.SGST != null ? Number(row.CGST) + Number(row.SGST) : ""),
             cessRate: row.cessRate ?? row.additionalTax ?? 0,
             description: row.description || "",
             isDisable: row.isDisable || false,

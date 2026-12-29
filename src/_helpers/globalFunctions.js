@@ -260,7 +260,7 @@ export const transformArray = (data) => {
       const gstRate =
         item?.gstRate ??
         item?.IGST ??
-        Number(item?.CGST || 0) + Number(item?.SGST || 0);
+        (item?.CGST != null && item?.SGST != null ? Number(item.CGST) + Number(item.SGST) : null);
       const cessRate = item?.cessRate ?? item?.additionalTax ?? 0;
 
       return {
@@ -273,7 +273,7 @@ export const transformArray = (data) => {
             item?.replace_policy ||
             item?.duration ||
             item?.batchCode ||
-            `${code} | GST: ${gstRate}%${Number(cessRate) ? ` | Cess: ${cessRate}%` : ""}`,
+            `${code} | GST: ${gstRate == null ? "Not configured" : `${gstRate}%`}${Number(cessRate) ? ` | Cess: ${cessRate}%` : ""}`,
       };
     })
   );

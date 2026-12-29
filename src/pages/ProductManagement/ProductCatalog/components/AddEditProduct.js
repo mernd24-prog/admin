@@ -1,3 +1,4 @@
+import { isValidGstRate } from "../../../../utils/gstRate";
 import { getStoredSpecialPrice } from "../../../../utils/productSpecialPrice";
 import {
   clearedShippingProfile,
@@ -146,7 +147,7 @@ const DEFAULT_PRODUCT_VARIANT = {
   mrp: "",
   salePrice: "",
   stock: 0,
-  gstRate: 18,
+  gstRate: null,
   status: "active",
   isDefault: true,
   sortOrder: 0,
@@ -595,11 +596,9 @@ export default function ProductManagementUI() {
   }, [formData]);
 
   const calculatePriceWithTax = (product, basePrice) => {
-    const gstRate = Number(
-      product?.gstRate ??
-        product?.IGST ??
-        Number(product?.CGST || 0) + Number(product?.SGST || 0),
-    );
+    const rawGstRate = product?.gstRate ?? product?.IGST;
+    if (!isValidGstRate(rawGstRate)) return null;
+    const gstRate = Number(rawGstRate);
     const cessRate = Number(product?.cessRate ?? product?.additionalTax ?? 0);
     const totalTaxRate = gstRate + cessRate;
     const taxAmount = (basePrice * totalTaxRate) / 100;
@@ -1031,7 +1030,7 @@ export default function ProductManagementUI() {
               productData?.metadata?.dealBadge || INITIALS_DATA.dealBadge,
             dealSource:
               productData?.metadata?.dealSource || INITIALS_DATA.dealSource,
-            gstRate: productData?.gstRate ?? 18,
+            gstRate: productData?.gstRate ?? null,
             gstInclusive: productData?.gstInclusive ?? true,
             attributes: productData?.attributes || {},
             shipping: {
@@ -1783,14 +1782,14 @@ export default function ProductManagementUI() {
       ).map((item) => {
         const code = item.code || item._id || item.id;
         const desc = item.description || "";
-        const gst = Number(item.gstRate || item.IGST || 0);
+        const gst = item.gstRate ?? item.IGST ?? null;
         return {
           value: code,
           code: item.code,
           description: desc,
           hsnCategory: item.category || "",
           gstRate: gst,
-          label: `${[code, desc ? ` - ${desc}` : "", ` (${gst}% GST)`].join("")}${item.approvalStatus === "pending" ? " (Pending approval)" : ""}`,
+          label: `${[code, desc ? ` - ${desc}` : "", gst == null ? " (GST not configured)" : ` (${gst}% GST)`].join("")}${item.approvalStatus === "pending" ? " (Pending approval)" : ""}`,
           resourceType: "hsn",
           resourceId: item._id || item.id || code,
           approvalStatus: item.approvalStatus,
@@ -2129,6 +2128,7 @@ export default function ProductManagementUI() {
     if (!formData.basePrice || !taxData) return;
 
     const priceWithTax = calculatePriceWithTax(taxData, formData.basePrice);
+    if (priceWithTax === null) return;
     const { discountedPrice } = calculateDiscount(
       priceWithTax,
       formData.discount,

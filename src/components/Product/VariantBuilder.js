@@ -71,7 +71,6 @@ const DEFAULT_VARIANT = {
   price: "",
   mrp: "",
   salePrice: "",
-  gstRate: 18,
   stock: 0,
   barcode: "",
   weight: "",
@@ -1068,7 +1067,6 @@ const VariantBuilder = ({
                 label: "Special Price (₹)",
                 placeholder: "0",
               },
-              // { field: "gstRate", label: "GST (%)", placeholder: "18" },
             ].map(({ field, label, placeholder }) => (
               <div key={field} className="space-y-2">
                 <label className="block text-sm font-medium text-gray-700">
@@ -1561,36 +1559,6 @@ const VariantBuilder = ({
                           }}
                           placeholder=""
                           maxLength={12}
-                          showLengthCount={false}
-                          className="!mb-0"
-                        />
-                      </div>
-                      <div>
-                        <FormInput
-                          label="GST Rate (%)"
-                          required
-                          name={`variants.${idx}.gstRate`}
-                          data-error-field={
-                            variantErrors.gstRate ? "variants" : undefined
-                          }
-                          error={variantErrors.gstRate}
-                          type="text"
-                          inputMode="decimal"
-                          value={variant.gstRate ?? ""}
-                          maxLength={6}
-                          onKeyDown={blockInvalidNumberKeys}
-                          onChange={(e) => {
-                            const nextValue = sanitizeDecimalInput(
-                              e.target.value,
-                              { max: 100, decimals: 2 },
-                            );
-                            updateVariant(
-                              idx,
-                              "gstRate",
-                              nextValue === "" ? "" : Number(nextValue),
-                            );
-                          }}
-                          placeholder="18"
                           showLengthCount={false}
                           className="!mb-0"
                         />

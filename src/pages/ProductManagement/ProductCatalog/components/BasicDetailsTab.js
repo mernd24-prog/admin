@@ -1,3 +1,4 @@
+import { requireGstRate } from "../../../../utils/gstRate";
 import ReturnDurationInput from "../../../../components/Shared/ReturnDurationInput";
 import "react-quill/dist/quill.snow.css";
 
@@ -636,7 +637,7 @@ export default function BasicDetailsTab({
           code: option.value,
           description: option.meta?.description || "",
           hsnCategory: option.meta?.category || "",
-          gstRate: Number(option.meta?.gstRate || 0),
+          gstRate: option.meta?.gstRate ?? null,
           resourceType: "hsn",
           resourceId: option.id || option.value,
         })),
@@ -1797,7 +1798,7 @@ export default function BasicDetailsTab({
    */
 
   const handleHsnSubmit = async (values) => {
-    const gstRate = Number(values.gstRate ?? values.IGST ?? 0);
+    const gstRate = requireGstRate(values.gstRate ?? values.IGST, "HSN GST rate");
     const cessRate = Number(values.cessRate ?? values.additionalTax ?? 0);
     const basePayload = {
       code: values.code.trim(),

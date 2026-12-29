@@ -1,3 +1,4 @@
+import { requireGstRate } from "../utils/gstRate";
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import {
   createExtraReducersForThunk,
@@ -113,6 +114,11 @@ const toProductStatusBody = (payload = {}) => ({
   },
 });
 
+const withoutVariantGst = (variants) =>
+  Array.isArray(variants)
+    ? variants.map(({ gstRate: _obsoleteGst, ...variant }) => variant)
+    : [];
+
 const toProductBody = (payload = {}) => {
   const categoryId =
     payload.categoryId || payload.category_id || payload.category;
@@ -122,7 +128,7 @@ const toProductBody = (payload = {}) => {
     payload.category_key ||
     categoryId;
   const hsnCode = payload.hsnCode || payload.hsn_code || "";
-  const variants = Array.isArray(payload.variants) ? payload.variants : [];
+  const variants = withoutVariantGst(payload.variants);
   const primaryVariant = variants[0] || {};
   const salePrice =
     payload.salePrice ?? payload.specialPrice ?? primaryVariant.salePrice;
@@ -250,7 +256,7 @@ const toProductPatchBody = (payload = {}) => {
   }
   if (source.costPrice !== undefined)
     body.costPrice = Number(source.costPrice || 0);
-  if (source.gstRate !== undefined) body.gstRate = Number(source.gstRate || 0);
+  // Product GST is derived by the backend from the selected HSN.
   if (source.gstInclusive !== undefined)
     body.gstInclusive = Boolean(source.gstInclusive);
   if (
@@ -272,7 +278,7 @@ const toProductPatchBody = (payload = {}) => {
   if (source.attributes !== undefined)
     body.attributes = source.attributes || {};
   if (source.variants !== undefined)
-    body.variants = Array.isArray(source.variants) ? source.variants : [];
+    body.variants = withoutVariantGst(source.variants);
   if (source.options !== undefined && Array.isArray(source.options))
     body.options = source.options;
   if (source.dimensions !== undefined) body.dimensions = source.dimensions;
@@ -372,7 +378,7 @@ const toHsnListParams = (params = {}) => ({
 const toHsnBody = (payload = {}) => ({
   ...(payload.code ? { code: String(payload.code) } : {}),
   description: payload.description || "",
-  gstRate: Number(payload.IGST ?? payload.gstRate ?? 0),
+  gstRate: requireGstRate(payload.gstRate ?? payload.IGST, "HSN GST rate"),
   cessRate: Number(payload.additionalTax ?? payload.cessRate ?? 0),
   taxType: payload.taxType || "gst",
   exempt: Boolean(payload.exempt),

@@ -1,3 +1,4 @@
+import { requireGstRate } from "../../../utils/gstRate";
 import ReturnDurationInput from "../../../components/Shared/ReturnDurationInput";
 import MarketingSettings from "../../../components/Marketing/MarketingSettings";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -21,10 +22,10 @@ const DEFAULT_SETTINGS = {
   platformFees: {
     customerFeeType: "fixed",
     customerFeeValue: 0,
-    customerFeeTaxRate: 0,
+    customerFeeTaxRate: null,
     sellerCommissionType: "percentage",
     sellerCommissionValue: 0,
-    gstRate: 18,
+    gstRate: null,
     calculationBase: "subtotal",
   },
   payments: {
@@ -77,7 +78,7 @@ const DEFAULT_SETTINGS = {
   },
   finance: {
     sellerPayoutBase: "gross_customer_price",
-    platformFeeTaxRate: 18,
+    platformFeeTaxRate: null,
     chargePlatformFeeTaxToSeller: true,
     payoutMode: "manual",
     defaultPayoutDestination: "razorpayx",
@@ -113,6 +114,7 @@ const mergeSettings = (data = {}) => ({
   platformFees: {
     ...DEFAULT_SETTINGS.platformFees,
     ...(data.platformFees || {}),
+    gstRate: data.finance?.platformFeeTaxRate ?? data.platformFees?.gstRate ?? null,
     sellerCommissionType:
       data.platformFees?.sellerCommissionType ||
       data.platformFees?.sellerFeeType ||
@@ -420,6 +422,8 @@ export default function CommerceSettings() {
   const saveSettings = async (nextSettings = settings) => {
     setSaving(true);
     try {
+      const commissionGstRate = requireGstRate(nextSettings.platformFees.gstRate, "Commission GST rate");
+      const customerFeeTaxRate = requireGstRate(nextSettings.platformFees.customerFeeTaxRate, "Customer platform fee GST rate");
       const payload = {
         ...nextSettings,
         cod: {
@@ -436,7 +440,8 @@ export default function CommerceSettings() {
           sellerCommissionValue: Number(
             nextSettings.platformFees.sellerCommissionValue || 0,
           ),
-          gstRate: Number(nextSettings.platformFees.gstRate || 0),
+          gstRate: commissionGstRate,
+          customerFeeTaxRate,
         },
         shippingDefaults: {
           ...nextSettings.shippingDefaults,
@@ -456,11 +461,7 @@ export default function CommerceSettings() {
         },
         finance: {
           ...nextSettings.finance,
-          platformFeeTaxRate: Number(
-            nextSettings.platformFees.gstRate ??
-              nextSettings.finance.platformFeeTaxRate ??
-              0,
-          ),
+          platformFeeTaxRate: commissionGstRate,
           gstTcsRate: Number(nextSettings.finance.gstTcsRate || 0),
           incomeTaxTdsRate: Number(nextSettings.finance.incomeTaxTdsRate || 0),
         },
@@ -695,7 +696,10 @@ export default function CommerceSettings() {
               }
             />
             <InputField
-              label="GST Percentage"
+              label="Commission GST Percentage"
+              required
+              step="0.01"
+              hint="Required. Enter 0 explicitly for zero GST."
               type="number"
               min="0"
               max="100"
@@ -771,6 +775,9 @@ export default function CommerceSettings() {
               min="0"
               max="100"
               step="0.01"
+              required
+              step="0.01"
+              hint="Required. Enter 0 explicitly for zero GST."
               value={settings.platformFees.customerFeeTaxRate}
               onChange={(value) =>
                 patchSettings("platformFees", { customerFeeTaxRate: value })

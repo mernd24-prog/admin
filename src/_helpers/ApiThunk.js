@@ -1,3 +1,4 @@
+import { isValidGstRate } from "../utils/gstRate";
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import { axiosImage, axiosPrivate, axiosPublic } from "./axiosProvider";
 import { normalizeImageList } from "./productMedia";
@@ -79,12 +80,12 @@ const normalizeLegacyRecord = (record) => {
   if (next.body && !next.content) next.content = next.body;
   if (next.content && !next.body) next.body = next.content;
   if (next.pageType && !next.category_id) next.category_id = next.pageType;
-  if (next.gstRate !== undefined && next.IGST === undefined)
-    next.IGST = Number(next.gstRate || 0);
-  if (next.gstRate !== undefined && next.CGST === undefined)
-    next.CGST = Number(next.gstRate || 0) / 2;
-  if (next.gstRate !== undefined && next.SGST === undefined)
-    next.SGST = Number(next.gstRate || 0) / 2;
+  if (isValidGstRate(next.gstRate) && next.IGST === undefined)
+    next.IGST = Number(next.gstRate);
+  if (isValidGstRate(next.gstRate) && next.CGST === undefined)
+    next.CGST = Number(next.gstRate) / 2;
+  if (isValidGstRate(next.gstRate) && next.SGST === undefined)
+    next.SGST = Number(next.gstRate) / 2;
   if (next.cessRate !== undefined && next.additionalTax === undefined)
     next.additionalTax = Number(next.cessRate || 0);
   const normalizedImages = normalizeImageList(

@@ -1,3 +1,4 @@
+import { isValidGstRate } from "../utils/gstRate";
 import { min } from "moment";
 import * as Yup from "yup";
 
@@ -602,7 +603,8 @@ const taxRateSchema = (label, required = true) => {
     )
     .typeError(`${label} must be a number`)
     .min(0, `${label} must be between 0 and 100`)
-    .max(100, `${label} must be between 0 and 100`);
+    .max(100, `${label} must be between 0 and 100`)
+    .test("gst-precision", `${label} must have at most two decimal places`, (value) => value == null || isValidGstRate(value));
 
   return required
     ? schema.required(`${label} is required`)
@@ -2106,6 +2108,9 @@ export const productCatalogStatusValidationSchema = Yup.object().test(
               active: formData.hsnActive,
             }
           : null);
+      if (selectedHsn && !isValidGstRate(selectedHsn.gstRate)) {
+        errors.push(new Yup.ValidationError("Selected HSN has no valid GST rate. Update the HSN first.", hsnValue, "hsn_code"));
+      }
       if (
         !selectedHsn ||
         selectedHsn.approvalStatus === "rejected" ||
@@ -2572,21 +2577,6 @@ export const productVariantsValidationSchema = Yup.mixed().test(
         variant?.salePrice !== "";
 
       const salePrice = Number(variant?.salePrice || 0);
-
-      const hasGstRate =
-        variant?.gstRate !== undefined &&
-        variant?.gstRate !== null &&
-        String(variant?.gstRate).trim() !== "";
-
-      const gstRate = Number(variant?.gstRate);
-      if (!hasGstRate) {
-        errors.push(new Yup.ValidationError("GST rate is required.", variant?.gstRate, `variants.${index}.gstRate`));
-      } else if (!Number.isFinite(gstRate) || gstRate < 0 || gstRate > 100) {
-        errors.push(new Yup.ValidationError("GST rate must be between 0 and 100.", variant?.gstRate, `variants.${index}.gstRate`));
-      } else if (Math.abs(gstRate * 100 - Math.round(gstRate * 100)) > 0.000001) {
-        errors.push(new Yup.ValidationError("GST rate can have no more than two decimal places.", variant?.gstRate, `variants.${index}.gstRate`));
-      }
-
 
       // if (!String(variant?.sku || "").trim()) {
       //   errors.push(
