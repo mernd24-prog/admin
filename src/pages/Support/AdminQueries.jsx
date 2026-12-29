@@ -620,7 +620,11 @@ const AdminQueries = () => {
 
                 <Info
                   label="User Type"
-                  value={selectedQuery.userType || "N/A"}
+                  value={
+                    <span className="capitalize">
+                      {selectedQuery.userType || "N/A"}
+                    </span>
+                  }
                 />
 
                 <Info label="Email" value={selectedQuery.userEmail || "N/A"} />

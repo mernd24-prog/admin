@@ -272,7 +272,9 @@ const createApiThunk = (axiosInstance) => {
 
         return asLegacyData(await axiosInstance(config));
       } catch (error) {
-        return rejectWithValue(getErrorMessage(error));
+        return rejectWithValue(getErrorMessage(error), {
+          httpStatus: error?.response?.status ?? error?.status,
+        });
       }
     });
   };

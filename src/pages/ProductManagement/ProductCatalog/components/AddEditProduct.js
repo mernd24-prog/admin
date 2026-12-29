@@ -2,7 +2,9 @@ import { isValidGstRate } from "../../../../utils/gstRate";
 import { getStoredSpecialPrice } from "../../../../utils/productSpecialPrice";
 import {
   clearedShippingProfile,
+  isDeletedShippingProfile,
   preserveShippingProfileSelection,
+  resolveShippingProfileDetail,
 } from "../../../../utils/productShippingProfile";
 /* eslint-disable react-hooks/exhaustive-deps */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -490,8 +492,7 @@ export default function ProductManagementUI() {
   const sellerPanelMode = isSellerPanel();
   const [shippingProfileOptions, setShippingProfileOptions] = useState([]);
   const [shippingProfilesRefresh, setShippingProfilesRefresh] = useState(0);
-  const [shippingProfilesLoading, setShippingProfilesLoading] = useState(false);
-  const [shippingProfileDetail, setShippingProfileDetail] = useState(null);
+  const [shippingProfilesLoading, setShippingProfilesLoading] = useState(true);
   const [shippingTemplateCatalog, setShippingTemplateCatalog] = useState([]);
   const [allowedPincodeInput, setAllowedPincodeInput] = useState("");
   const [selectedShippingTemplate, setSelectedShippingTemplate] =
@@ -1482,7 +1483,9 @@ export default function ProductManagementUI() {
               res ||
               {};
             const list = data.profiles || data.items || data.list || [];
-            profiles.push(...list);
+            profiles.push(
+              ...list.filter((profile) => !isDeletedShippingProfile(profile)),
+            );
             offset += list.length;
             if (
               !list.length ||
@@ -1597,66 +1600,97 @@ export default function ProductManagementUI() {
     };
   }, [formData?.shipping, shippingTemplateCatalog]);
 
-  // A product may reference an inactive/legacy profile that is excluded from
-  // the active profile list. Fetch its detail so edit mode can still prefill
-  // the selector and show the settings already attached to the product.
+  const shippingProfileChoices = useMemo(
+    () =>
+      shippingProfileOptions
+        .filter((opt) => opt.type === "profile")
+        .map((opt) => ({
+          ...opt,
+          isDisabled:
+            opt.profile?.active === false ||
+            Boolean(
+              formData?.sellerId &&
+              String(opt.profile?.sellerId || "") !== String(formData.sellerId),
+            ) ||
+            Boolean(
+              formData?.organizationId &&
+              opt.profile?.organizationId &&
+              String(opt.profile.organizationId) !==
+                String(formData.organizationId),
+            ),
+          value: String(opt.value || opt.profile?._id || opt.profile?.id || ""),
+          label: `${
+            opt.label || opt.profile?.name || "Shipping Profile"
+          }${opt.profile?.isDefault ? " (Default)" : ""}${opt.profile?.active === false ? " (Inactive)" : ""}${!isSellerPanelUser ? ` — Seller: ${opt.profile?.sellerName || "Unknown seller"} — Org: ${opt.profile?.organizationName || (opt.profile?.organizationId ? "Unknown organization" : "All organizations")}` : ""}`,
+        })),
+    [
+      shippingProfileOptions,
+      formData?.sellerId,
+      formData?.organizationId,
+      isSellerPanelUser,
+    ],
+  );
+  const shippingProfileId = formData?.shipping?.shippingProfileId;
+  const selectedShippingOption = shippingProfileChoices.find(
+    (option) => option.value === String(shippingProfileId),
+  );
+
+  // Seller lists omit inactive profiles. Verify a missing selection by ID
+  // after each list refresh before removing it from the product.
   useEffect(() => {
-    const profileId = formData?.shipping?.shippingProfileId;
-    if (!profileId || String(profileId).startsWith("template:")) {
-      setShippingProfileDetail(null);
-      return undefined;
-    }
-    const listed = shippingProfileOptions.find(
-      (option) =>
-        option.type === "profile" && String(option.value) === String(profileId),
-    );
-    if (listed?.profile) {
-      if (shippingProfileDetail !== listed.profile)
-        setShippingProfileDetail(listed.profile);
-      return undefined;
-    }
     if (
-      String(shippingProfileDetail?.id || shippingProfileDetail?._id || "") ===
-      String(profileId)
-    )
-      return undefined;
+      shippingProfilesLoading ||
+      !shippingProfileId ||
+      String(shippingProfileId).startsWith("template:") ||
+      selectedShippingOption
+    ) {
+      return;
+    }
+
     let cancelled = false;
-    dispatch(getShippingProfile({ profileId }))
-      .unwrap()
-      .then((res) => {
+    dispatch(getShippingProfile({ profileId: shippingProfileId })).then(
+      (action) => {
         if (cancelled) return;
-        const profile =
-          res?.data?.profile ||
-          res?.data?.data?.profile ||
-          res?.data?.data ||
-          res?.data ||
-          res?.profile;
-        if (profile) {
-          setShippingProfileDetail(profile);
-          setShippingProfileOptions((options) =>
-            options.some((option) => String(option.value) === String(profileId))
-              ? options
-              : [
-                  ...options,
-                  {
-                    value: profile.id || profile._id || profileId,
-                    label: profile.name || "Shipping Profile",
-                    profile,
-                    type: "profile",
-                  },
-                ],
+        const profile = resolveShippingProfileDetail(action, shippingProfileId);
+        if (profile === null) {
+          setFormData((current) => {
+            if (current.shipping?.shippingProfileId !== shippingProfileId)
+              return current;
+
+            return {
+              ...current,
+              shipping: {
+                ...current.shipping,
+                ...clearedShippingProfile(getShippingPincodes(current.shipping)),
+              },
+            };
+          });
+        } else if (profile) {
+          setShippingProfileOptions((options) => [
+            ...options,
+            {
+              value: shippingProfileId,
+              label: profile.name || "Shipping Profile",
+              profile,
+              type: "profile",
+            },
+          ]);
+        } else {
+          toast.error(
+            "Couldn’t verify the saved shipping profile. Refresh shipping profiles to try again.",
           );
         }
-      })
-      .catch(() => {});
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, [
     dispatch,
-    formData?.shipping?.shippingProfileId,
+    shippingProfileId,
+    shippingProfilesLoading,
     shippingProfileOptions,
-    shippingProfileDetail,
+    selectedShippingOption,
   ]);
 
   const handleOptionSearch = useCallback(
@@ -2506,13 +2540,6 @@ export default function ProductManagementUI() {
     const updatedFormData = { ...formData };
     // persist manual-attributes selection to payload
     updatedFormData.attributesManual = useManualAttributes;
-    const selectedShippingOption = updatedFormData.shipping?.shippingProfileId
-      ? shippingProfileOptions.find(
-          (option) =>
-            String(option.value) ===
-            String(updatedFormData.shipping.shippingProfileId),
-        ) || null
-      : null;
     const selectedShippingProfile = selectedShippingOption?.profile || null;
     const profileShippingCharge = selectedShippingProfile
       ? toOptionalNumber(selectedShippingProfile.shippingCharge)
@@ -3067,7 +3094,7 @@ export default function ProductManagementUI() {
     isSellerPanelUser,
     id,
     navigate,
-    shippingProfileOptions,
+    selectedShippingOption,
     variantAxes,
     variantsData,
   ]);
@@ -4054,7 +4081,7 @@ export default function ProductManagementUI() {
             <div className="">
               {/* Selected Profile Actions */}
               <div className="flex items-start justify-end  gap-2">
-                {formData?.shipping?.shippingProfileId && (
+                {selectedShippingOption && (
                   <div className="flex items-center gap-3 whitespace-nowrap">
                     <button
                       type="button"
@@ -4078,8 +4105,6 @@ export default function ProductManagementUI() {
                       className="text-xs text-red-500 hover:underline"
                       onClick={() => {
                         patchShipping(clearedShippingProfile());
-                        setShippingProfileDetail(null);
-
                         setSelectedShippingTemplate(null);
                       }}
                     >
@@ -4092,66 +4117,12 @@ export default function ProductManagementUI() {
               {/* Shipping Profile */}
               <FilterSelect
                 label="Shipping Profile (Optional)"
-                options={shippingProfileOptions
-                  .filter((opt) => opt.type === "profile")
-                  .map((opt) => ({
-                    ...opt,
-                    isDisabled:
-                      opt.profile?.active === false ||
-                      Boolean(
-                        formData?.sellerId &&
-                        String(opt.profile?.sellerId || "") !==
-                          String(formData.sellerId),
-                      ) ||
-                      Boolean(
-                        formData?.organizationId &&
-                        opt.profile?.organizationId &&
-                        String(opt.profile.organizationId) !==
-                          String(formData.organizationId),
-                      ),
-                    value: String(
-                      opt.value || opt.profile?._id || opt.profile?.id || "",
-                    ),
-                    label: `${
-                      opt.label || opt.profile?.name || "Shipping Profile"
-                    }${opt.profile?.isDefault ? " (Default)" : ""}${opt.profile?.active === false ? " (Inactive)" : ""}${!isSellerPanelUser ? ` — Seller: ${opt.profile?.sellerName || "Unknown seller"} — Org: ${opt.profile?.organizationName || (opt.profile?.organizationId ? "Unknown organization" : "All organizations")}` : ""}`,
-                  }))}
-                value={
-                  shippingProfileOptions
-                    .filter((opt) => opt.type === "profile")
-                    .map((opt) => ({
-                      ...opt,
-                      isDisabled:
-                        opt.profile?.active === false ||
-                        Boolean(
-                          formData?.sellerId &&
-                          String(opt.profile?.sellerId || "") !==
-                            String(formData.sellerId),
-                        ) ||
-                        Boolean(
-                          formData?.organizationId &&
-                          opt.profile?.organizationId &&
-                          String(opt.profile.organizationId) !==
-                            String(formData.organizationId),
-                        ),
-                      value: String(
-                        opt.value || opt.profile?._id || opt.profile?.id || "",
-                      ),
-                      label: `${
-                        opt.label || opt.profile?.name || "Shipping Profile"
-                      }${opt.profile?.isDefault ? " (Default)" : ""}${opt.profile?.active === false ? " (Inactive)" : ""}${!isSellerPanelUser ? ` — Seller: ${opt.profile?.sellerName || "Unknown seller"} — Org: ${opt.profile?.organizationName || (opt.profile?.organizationId ? "Unknown organization" : "All organizations")}` : ""}`,
-                    }))
-                    .find(
-                      (opt) =>
-                        String(opt.value) ===
-                        String(formData?.shipping?.shippingProfileId || ""),
-                    ) || null
-                }
+                options={shippingProfileChoices}
+                value={selectedShippingOption || null}
                 onChange={(selected) => {
                   const profileId = selected?.value || null;
                   if (!profileId) {
                     patchShipping(clearedShippingProfile());
-                    setShippingProfileDetail(null);
                     setSelectedShippingTemplate(null);
                     return;
                   }
@@ -4242,23 +4213,9 @@ export default function ProductManagementUI() {
                 )}
 
               {/* Selected Shipping Profile Details */}
-              {/* Selected Shipping Profile Details */}
-              {formData?.shipping?.shippingProfileId &&
+              {selectedShippingOption &&
                 (() => {
-                  const selected = shippingProfileOptions.find(
-                    (option) =>
-                      option.type === "profile" &&
-                      String(
-                        option.value ||
-                          option.profile?._id ||
-                          option.profile?.id ||
-                          "",
-                      ) === String(formData.shipping.shippingProfileId || ""),
-                  );
-
-                  const p = selected?.profile || shippingProfileDetail;
-
-                  if (!p) return null;
+                  const p = selectedShippingOption.profile;
 
                   const profileDetails = [
                     {
@@ -4842,6 +4799,13 @@ export default function ProductManagementUI() {
       handleSelectChange,
       handleNestedChange,
       patchShipping,
+      shippingProfilesLoading,
+      shippingProfileOptions,
+      shippingProfileChoices,
+      selectedShippingOption,
+      selectedShippingTemplate,
+      restoredShippingTemplate,
+      copyShippingTemplateToProduct,
       selector,
       options,
       variantsData,
@@ -4898,6 +4862,15 @@ export default function ProductManagementUI() {
 
   const handleValidateAndSubmit = useCallback(async () => {
     if (saving || checkingMedia) return;
+    if (
+      shippingProfileId &&
+      (shippingProfilesLoading || !selectedShippingOption)
+    ) {
+      toast.error(
+        "Wait for the saved shipping profile to load or refresh shipping profiles before saving.",
+      );
+      return;
+    }
     setValidationAttempted(true);
     const isBasicFormValid = await validateForm();
 
@@ -5012,6 +4985,8 @@ export default function ProductManagementUI() {
     ogImageUploading,
     seoFormik,
     variantBuilderBusy,
+    shippingProfileId,
+    selectedShippingOption,
     shippingProfilesLoading,
     shippingProfileOptions,
   ]);

@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { MdTune, MdAdd, MdArrowBack, MdDelete, MdEdit } from "react-icons/md";
+import { MdTune, MdAdd, MdDelete, MdEdit } from "react-icons/md";
 import SearchComponent from "../../../components/Atoms/New Table/NewTable";
 import {
   getPlatformOptions,
@@ -17,12 +17,17 @@ import {
   ConfirmModal,
   ExportButton,
 } from "../../../components/Shared";
+import FormInput from "../../../components/Atoms/FormInput/FormInput";
+import DefaultModal from "../../../components/Atoms/Modal/DefaultRightSideModal";
 import PermissionGuard from "../../../components/Atoms/PermissionGuard/PermissionGuard";
 import { ACTIONS } from "../../../_helpers/usePermission";
 import ToggleButton from "../../../components/Atoms/ToggleButton/ToggleButton";
 import { useListPage } from "../../../hooks/useListPage";
 
 const idOf = (r) => r?._id || r?.id || "";
+const VALUE_NAME_LIMIT = 80;
+const VALUE_NAME_LIMIT_MESSAGE = `Value name cannot exceed ${VALUE_NAME_LIMIT} characters.`;
+const isValidSortOrder = (value) => Number.isFinite(value) && value >= 0;
 
 const emptyForm = {
   name: "",
@@ -30,7 +35,6 @@ const emptyForm = {
   colorHex: "",
   imageUrl: "",
   sortOrder: 0,
-  active: true,
 };
 
 const getListPayload = (sliceData = {}) => {
@@ -53,14 +57,13 @@ const getTotal = (sliceData = {}, fallback = 0) =>
 export default function ProductOptionValue() {
   const { id: optionId } = useParams();
   const dispatch = useDispatch();
-  const navigate = useNavigate();
   const list = useListPage({
     defaultPageSize: 10,
     defaultSortKey: "sortOrder",
     defaultSortDir: "asc",
   });
 
-  const selector = useSelector((s) => s.adminCore);
+  const optionValues = useSelector((s) => s.adminCore.platformOptionValuesData);
   const [parentOption, setParentOption] = useState(null);
   const [optionFilter, setOptionFilter] = useState(optionId || "");
   const [optionMasters, setOptionMasters] = useState([]);
@@ -77,14 +80,14 @@ export default function ProductOptionValue() {
     activationStatus: { value: "All", label: "All" },
   });
 
-  const items = getListPayload(selector?.platformOptionValuesData);
-  const total = getTotal(selector?.platformOptionValuesData, items.length);
-  const loading = selector?.loading;
+  const items = getListPayload(optionValues);
+  const total = getTotal(optionValues, items.length);
+  const loading = Boolean(optionValues?.loading);
 
   const selectedOptionId = optionId || optionFilter;
   const isColorSwatch = parentOption?.displayType === "color_swatch";
   const isThumbnail = parentOption?.displayType === "thumbnail";
-  const { toQueryParams } = list;
+  const { toQueryParams, setSearch, clearSearch, setFilter } = list;
 
   useEffect(() => {
     dispatch(getPlatformOptions({ limit: 100 }))
@@ -107,55 +110,52 @@ export default function ProductOptionValue() {
     setParentOption(found || null);
   }, [optionMasters, selectedOptionId]);
 
-  const load = useCallback(() => {
+  const handleRefresh = useCallback(async () => {
     if (!selectedOptionId) return;
+    setSelectedKeys([]);
     const params = toQueryParams();
-    dispatch(
-      getPlatformOptionValues({
-        optionId: selectedOptionId,
-        page: params.page,
-        limit: params.limit || 20,
-        q: params.search || undefined,
-        active: params.active || undefined,
-        sortBy: params.sortBy,
-        sortDir: params.sortDir,
-      }),
-    );
+    try {
+      await dispatch(
+        getPlatformOptionValues({
+          optionId: selectedOptionId,
+          page: params.page,
+          limit: params.limit,
+          q: params.search,
+          active: params.active,
+          sortBy: params.sortBy,
+          sortDir: params.sortDir,
+        }),
+      ).unwrap();
+    } catch (err) {
+      toast.error(
+        typeof err === "string"
+          ? err
+          : err?.message || "Failed to load option values",
+      );
+    }
   }, [dispatch, selectedOptionId, toQueryParams]);
 
   useEffect(() => {
-    setSelectedKeys([]);
-    load();
-  }, [load]);
+    handleRefresh();
+  }, [handleRefresh]);
 
-  // Automatic search & filter handling when search input or status filter changes
   useEffect(() => {
-    const timer = setTimeout(() => {
-      const searchVal = filters.search || "";
-      const statusVal =
-        filters.activationStatus?.value === "All"
-          ? ""
-          : filters.activationStatus?.value === "active"
-            ? "true"
-            : filters.activationStatus?.value === "inactive"
-              ? "false"
-              : "";
+    if (filters.search) setSearch(filters.search);
+    else clearSearch();
+  }, [filters.search, setSearch, clearSearch]);
 
-      list.setSearch(searchVal);
-      list.setFilter("active", statusVal);
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [filters.search, filters.activationStatus?.value]);
+  useEffect(() => {
+    const status = filters.activationStatus?.value;
+    const active =
+      status === "active" ? "true" : status === "inactive" ? "false" : "";
+    if ((list.filters.active || "") !== active) setFilter("active", active);
+  }, [filters.activationStatus?.value, list.filters.active, setFilter]);
 
   const handleSearchClear = () => {
     setFilters({
       search: "",
       activationStatus: { value: "All", label: "All" },
     });
-    list.clearFilters();
-    list.setSearch("");
-    list.setPage(1);
   };
 
   const handleBulkAction = async (action, rows) => {
@@ -179,8 +179,7 @@ export default function ProductOptionValue() {
         toast.success(
           `Selected option values ${isNextActive ? "activated" : "deactivated"} successfully`,
         );
-        setSelectedKeys([]);
-        load();
+        handleRefresh();
       } catch (err) {
         toast.error(err?.message || "Failed to update option values status");
       } finally {
@@ -202,20 +201,22 @@ export default function ProductOptionValue() {
       valueCode: row.valueCode || "",
       colorHex: row.colorHex || "",
       imageUrl: row.imageUrl || "",
-      sortOrder: row.sortOrder ?? 0,
-      active: row.active !== false,
+      sortOrder: Number(row.sortOrder ?? 0),
     });
     setErrors({});
     setModalOpen(true);
   };
   const closeModal = () => {
     setModalOpen(false);
-    setEditing(null);
   };
 
   const validate = () => {
     const e = {};
     if (!form.name.trim()) e.name = "Value name is required";
+    else if (form.name.length > VALUE_NAME_LIMIT) e.name = VALUE_NAME_LIMIT_MESSAGE;
+    if (!isValidSortOrder(form.sortOrder)) {
+      e.sortOrder = "Sort order must be zero or greater.";
+    }
     if (form.valueCode && !/^[a-z0-9_/-]+$/i.test(form.valueCode)) {
       e.valueCode =
         "Use letters, numbers, underscores, hyphens, or slashes only";
@@ -244,6 +245,16 @@ export default function ProductOptionValue() {
       name: value,
       valueCode: f.valueCode || value.trim().toLowerCase().replace(/\s+/g, "_"),
     }));
+    if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+  };
+
+  const handleSortOrderChange = (event) => {
+    const sortOrder = Number(event.target.value);
+    if (!isValidSortOrder(sortOrder)) return;
+    setForm((f) => ({ ...f, sortOrder }));
+    if (errors.sortOrder) {
+      setErrors((prev) => ({ ...prev, sortOrder: undefined }));
+    }
   };
 
   const handleSave = async () => {
@@ -265,13 +276,14 @@ export default function ProductOptionValue() {
           createPlatformOptionValue({
             optionId: selectedOptionId,
             optionName: parentOption?.name || "",
+            active: true,
             ...form,
           }),
         ).unwrap();
         toast.success("Value created");
       }
       closeModal();
-      load();
+      handleRefresh();
     } catch (err) {
       toast.error(err?.message || "Save failed");
     } finally {
@@ -288,7 +300,7 @@ export default function ProductOptionValue() {
       ).unwrap();
       toast.success("Value deleted");
       setDeleteTarget(null);
-      load();
+      handleRefresh();
     } catch (err) {
       toast.error(err?.message || "Delete failed");
     } finally {
@@ -309,7 +321,7 @@ export default function ProductOptionValue() {
       ).unwrap();
       toast.success(row.active ? "Disabled" : "Enabled");
       setStatusTarget(null);
-      load();
+      handleRefresh();
     } catch (err) {
       toast.error(err?.message || "Failed");
     } finally {
@@ -322,6 +334,10 @@ export default function ProductOptionValue() {
       {
         key: "preview",
         label: "Preview",
+        value: (row) =>
+          (isColorSwatch && row.colorHex) ||
+          (isThumbnail && row.imageUrl) ||
+          row.name,
         render: (_, row) =>
           isColorSwatch && row.colorHex ? (
             <span
@@ -397,17 +413,16 @@ export default function ProductOptionValue() {
         }
         breadcrumbs={[
           { label: "Product Management" },
-          { label: "Option Masters", href: "/app/product-options" },
+          { label: "Option Masters", to: "/app/product-options" },
           { label: parentOption?.name || "Values" },
         ]}
         actions={
           <div className="flex items-center gap-3">
-            <button onClick={() => navigate("/app/product-options")}>
-              <MdArrowBack size={16} /> Option Masters
-            </button>
             <ExportButton
               data={exportData}
               filename="product-option-values"
+              format="excel"
+              sheetName="Product Option Values"
               columns={columns}
               requiredModule="products"
             />
@@ -455,6 +470,9 @@ export default function ProductOptionValue() {
             ]}
             applyFilters={() => {}}
             handleSearchRemove={handleSearchClear}
+            onRefresh={handleRefresh}
+            refreshLoading={loading}
+            loading={loading || saving || !selectedOptionId}
             isActionButton={true}
             isStatusAction={true}
             handleAction={handleBulkAction}
@@ -508,173 +526,121 @@ export default function ProductOptionValue() {
         </section>
       </div>
 
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-          <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-lg font-bold text-[var(--admin-navy)] mb-5">
-              {editing
-                ? `Edit "${editing.name}"`
-                : `Add value to "${parentOption?.name || "Option"}"`}
-            </h2>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Value Name <span className="text-red-500">*</span>
-                </label>
+      <DefaultModal
+        isOpen={modalOpen}
+        onClose={closeModal}
+        onSubmit={handleSave}
+        title={
+          editing
+            ? `Edit "${editing.name}"`
+            : `Add value to "${parentOption?.name || "Option"}"`
+        }
+        submitButtonText={editing ? "Update" : "Add Value"}
+        closeButtonText="Cancel"
+        loading={saving}
+      >
+        <div className="space-y-4">
+          <FormInput
+            label="Value Name"
+            name="name"
+            autoFocus
+            required
+            value={form.name}
+            onChange={(e) => handleNameChange(e.target.value)}
+            maxLength={VALUE_NAME_LIMIT}
+            limitMessage={VALUE_NAME_LIMIT_MESSAGE}
+            placeholder={
+              isColorSwatch
+                ? "e.g. Black, Red, Navy Blue"
+                : isThumbnail
+                  ? "e.g. Small, Large"
+                  : "e.g. S, M, L, XL, 128GB"
+            }
+            error={errors.name}
+          />
+
+          {isColorSwatch && (
+            <div>
+              <label htmlFor="colorHex" className="admin-label">
+                Color (Hex)
+              </label>
+              <div className="flex items-start gap-3">
                 <input
-                  autoFocus
-                  value={form.name}
-                  onChange={(e) => handleNameChange(e.target.value)}
-                  placeholder={
-                    isColorSwatch
-                      ? "e.g. Black, Red, Navy Blue"
-                      : isThumbnail
-                        ? "e.g. Small, Large"
-                        : "e.g. S, M, L, XL, 128GB"
+                  type="color"
+                  aria-label="Choose color"
+                  value={form.colorHex || "#000000"}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, colorHex: e.target.value }))
                   }
-                  className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--admin-gold)] ${errors.name ? "border-red-400" : "border-gray-300"}`}
+                  className="h-9 w-12 shrink-0 cursor-pointer rounded border border-gray-300 p-0.5"
                 />
-                {errors.name && (
-                  <p className="mt-1 text-xs text-red-500">{errors.name}</p>
-                )}
-              </div>
-
-              {isColorSwatch && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Color (Hex)
-                  </label>
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="color"
-                      value={form.colorHex || "#000000"}
-                      onChange={(e) =>
-                        setForm((f) => ({ ...f, colorHex: e.target.value }))
-                      }
-                      className="w-12 h-10 rounded border border-gray-300 cursor-pointer p-0.5"
-                    />
-                    <input
-                      value={form.colorHex}
-                      onChange={(e) =>
-                        setForm((f) => ({ ...f, colorHex: e.target.value }))
-                      }
-                      placeholder="#1A1919"
-                      className={`flex-1 px-3 py-2 text-sm border rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[var(--admin-gold)] ${errors.colorHex ? "border-red-400" : "border-gray-300"}`}
-                    />
-                    {form.colorHex && (
-                      <span
-                        className="w-8 h-8 rounded-full border border-gray-300 flex-shrink-0"
-                        style={{ backgroundColor: form.colorHex }}
-                      />
-                    )}
-                  </div>
-                  {errors.colorHex && (
-                    <p className="mt-1 text-xs text-red-500">
-                      {errors.colorHex}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {isThumbnail && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Thumbnail Image URL
-                  </label>
-                  <input
-                    value={form.imageUrl}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, imageUrl: e.target.value }))
-                    }
-                    placeholder="https://example.com/image.jpg"
-                    className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--admin-gold)] ${errors.imageUrl ? "border-red-400" : "border-gray-300"}`}
+                <FormInput
+                  name="colorHex"
+                  value={form.colorHex}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, colorHex: e.target.value }))
+                  }
+                  placeholder="#1A1919"
+                  className="min-w-0 flex-1"
+                  inputClassName="font-mono"
+                  error={errors.colorHex}
+                />
+                {form.colorHex && (
+                  <span
+                    className="mt-0.5 h-8 w-8 shrink-0 rounded-full border border-gray-300"
+                    style={{ backgroundColor: form.colorHex }}
                   />
-                  {form.imageUrl && (
-                    <img
-                      src={form.imageUrl}
-                      alt="Preview"
-                      className="mt-2 h-12 w-12 object-cover rounded border border-gray-200"
-                    />
-                  )}
-                  {errors.imageUrl && (
-                    <p className="mt-1 text-xs text-red-500">
-                      {errors.imageUrl}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Value Code
-                </label>
-                <p className="text-xs text-gray-400 mb-1">
-                  Auto-generated from name. Used in APIs and filters.
-                </p>
-                <input
-                  value={form.valueCode}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, valueCode: e.target.value }))
-                  }
-                  placeholder="e.g. black, size_xl, 128gb"
-                  className={`w-full px-3 py-2 text-sm border rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-[var(--admin-gold)] ${errors.valueCode ? "border-red-400" : "border-gray-300"}`}
-                />
-                {errors.valueCode && (
-                  <p className="mt-1 text-xs text-red-500">
-                    {errors.valueCode}
-                  </p>
                 )}
               </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Sort Order
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={form.sortOrder}
-                  onChange={(e) =>
-                    setForm((f) => ({
-                      ...f,
-                      sortOrder: Number(e.target.value),
-                    }))
-                  }
-                  className="w-28 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--admin-gold)]"
-                />
-              </div>
-
-              <div className="flex items-center justify-between border rounded-lg px-4 py-2.5">
-                <span className="text-sm font-medium text-gray-700">
-                  Active
-                </span>
-                <ToggleButton
-                  isToggle={form.active}
-                  handleClick={() =>
-                    setForm((f) => ({ ...f, active: !f.active }))
-                  }
-                />
-              </div>
             </div>
+          )}
 
-            <div className="flex justify-end gap-3 mt-6">
-              <button
-                onClick={closeModal}
-                className="px-4 py-2 text-sm text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSave}
-                disabled={saving}
-                className="px-5 py-2 text-sm font-medium text-white bg-[var(--admin-gold)] rounded-lg hover:bg-[var(--admin-gold-dark)] disabled:opacity-60"
-              >
-                {saving ? "Saving…" : editing ? "Update" : "Add Value"}
-              </button>
+          {isThumbnail && (
+            <div>
+              <FormInput
+                label="Thumbnail Image URL"
+                name="imageUrl"
+                value={form.imageUrl}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, imageUrl: e.target.value }))
+                }
+                placeholder="https://example.com/image.jpg"
+                error={errors.imageUrl}
+              />
+              {form.imageUrl && (
+                <img
+                  src={form.imageUrl}
+                  alt="Preview"
+                  className="mt-2 h-12 w-12 rounded border border-gray-200 object-cover"
+                />
+              )}
             </div>
-          </div>
+          )}
+
+          <FormInput
+            label="Value Code"
+            name="valueCode"
+            helperText="Auto-generated from name. Used in APIs and filters."
+            value={form.valueCode}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, valueCode: e.target.value }))
+            }
+            placeholder="e.g. black, size_xl, 128gb"
+            inputClassName="font-mono"
+            error={errors.valueCode}
+          />
+
+          <FormInput
+            label="Sort Order"
+            name="sortOrder"
+            type="number"
+            min={0}
+            value={form.sortOrder}
+            onChange={handleSortOrderChange}
+            error={errors.sortOrder}
+          />
         </div>
-      )}
+      </DefaultModal>
 
       <ConfirmModal
         open={Boolean(deleteTarget)}

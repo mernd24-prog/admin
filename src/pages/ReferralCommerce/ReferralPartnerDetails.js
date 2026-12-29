@@ -211,6 +211,53 @@ const CopyableValue = ({ value }) => (
   </span>
 );
 
+const BankDetails = ({ details }) => {
+  const bankName = firstValue(details.bankName, details.bank);
+  const accountNumber = firstValue(
+    details.accountNumber,
+    details.bankAccountNumber,
+    details.accountNo,
+  );
+  const ifsc = firstValue(details.ifscCode, details.ifsc);
+  const upiId = details.method === "upi" && firstValue(details.upiId);
+
+  if (!bankName && !accountNumber && !ifsc && !upiId) {
+    return null;
+  }
+
+  return (
+    <div className="flex min-h-[155px] flex-col items-center justify-center rounded-lg border border-[#EADCC8] bg-white px-3 py-4 text-center transition-colors hover:border-[#D6A323] hover:bg-[#FFFCF7]">
+      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-600">
+        <Landmark aria-hidden="true" size={20} />
+      </div>
+
+      <h4 className="text-sm font-semibold text-[#252345]">Bank Details</h4>
+
+      <div className="mt-1 space-y-1 text-[11px] text-gray-400">
+        {(upiId || bankName) && (
+          <p>
+            {upiId ? "UPI" : "Bank"}:{" "}
+            <span className="font-medium text-[#252345]">
+              {upiId || bankName}
+            </span>
+          </p>
+        )}
+        {accountNumber && (
+          <p className="flex items-center justify-center gap-1">
+            <span>Account:</span>
+            <CopyableValue value={accountNumber} />
+          </p>
+        )}
+        {ifsc && (
+          <p>
+            IFSC: <span className="font-medium text-[#252345]">{ifsc}</span>
+          </p>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const refreshPartner = (dispatch, id, can) =>
   Promise.all(
     [
@@ -1441,57 +1488,11 @@ const ReferralPartnerDetails = () => {
                 },
               )}
 
-              {/* Bank Details Card */}
-              <div className="flex min-h-[155px] flex-col items-center justify-center rounded-lg border border-[#EADCC8] bg-white px-3 py-4 text-center transition-colors hover:border-[#D6A323] hover:bg-[#FFFCF7]">
-                <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-emerald-100 bg-emerald-50 text-emerald-600">
-                  <Landmark aria-hidden="true" size={20} />
-                </div>
-
-                <h4 className="text-sm font-semibold text-[#252345]">
-                  Bank Details
-                </h4>
-
-                <div className="mt-1 space-y-1 text-[11px] text-gray-400">
-                  <p>
-                    Bank:{" "}
-                    <span className="font-medium text-[#252345]">
-                      {verificationData.bankDetails.method === "upi"
-                        ? `UPI: ${verificationData.bankDetails.upiId || "-"}`
-                        : firstValue(
-                            verificationData.bankDetails.bankName,
-                            verificationData.bankDetails.bank,
-                          ) || "-"}
-                    </span>
-                  </p>
-
-                  <p className="flex items-center justify-center gap-1">
-                    <span>Account:</span>
-                    <span className="font-medium text-[#252345]">
-                      <CopyableValue
-                        value={firstValue(
-                          verificationData.bankDetails.accountNumber,
-                          verificationData.bankDetails.bankAccountNumber,
-                          verificationData.bankDetails.accountNo,
-                        )}
-                      />
-                    </span>
-                  </p>
-
-                  <p>
-                    IFSC:{" "}
-                    <span className="font-medium text-[#252345]">
-                      {firstValue(
-                        verificationData.bankDetails.ifscCode,
-                        verificationData.bankDetails.ifsc,
-                      ) || "-"}
-                    </span>
-                  </p>
-                </div>
-              </div>
+              <BankDetails details={verificationData.bankDetails} />
 
               {/* Empty State */}
               {!documentEntries(verificationData.documents).length && (
-                <div className="flex min-h-[155px] flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 bg-gray-50/50 px-4 py-6 text-center">
+                <div className="flex min-h-[155px] flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 bg-gray-50/50 px-4 py-6 text-center only:col-span-full">
                   <FileText
                     aria-hidden="true"
                     size={25}
