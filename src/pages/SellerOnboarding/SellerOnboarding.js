@@ -1378,7 +1378,6 @@ const SellerOnboarding = () => {
       ...(rejectedFields.has("documents")
         ? {
             addressProofFile: "Upload corrected business address proof.",
-            udyogAadhaarDocumentFile: "Upload corrected business document, if applicable.",
           }
         : {}),
     }));
@@ -1516,6 +1515,19 @@ const SellerOnboarding = () => {
     { parentId: businessCountryId, limit: 250 },
     { enabled: Boolean(businessCountryId) },
   );
+  useEffect(() => {
+    if (!businessStates.options.length || !profileForm.businessAddressState) return;
+    const match = businessStates.options.find(
+      (option) => String(option.id) === String(profileForm.businessAddressState),
+    );
+    if (match && match.value !== profileForm.businessAddressState) {
+      setProfileForm((previous) =>
+        previous.businessAddressState === profileForm.businessAddressState
+          ? { ...previous, businessAddressState: match.value }
+          : previous,
+      );
+    }
+  }, [businessStates.options, profileForm.businessAddressState]);
   const getStateDisplayName = (value) => {
     const stateValue = String(value || "").trim();
     if (!stateValue) return "";
@@ -1760,8 +1772,10 @@ const SellerOnboarding = () => {
   }, [bankForm, draftKey, draftLoaded, kycForm, profileForm, step, documentJobs, documentUrls]);
 
   useEffect(() => {
-    dispatch(fetchAuthStatus({ token: onboardingToken }));
-  }, [dispatch, onboardingToken]);
+    // App bootstraps auth status before this route. Only fetch here for a direct
+    // route entry that has not populated the seller flow state yet.
+    if (!flowState) dispatch(fetchAuthStatus({ token: onboardingToken }));
+  }, [dispatch, flowState, onboardingToken]);
 
   useEffect(() => {
     if (
@@ -1801,7 +1815,10 @@ const SellerOnboarding = () => {
     const hydrateSellerOnboarding = async () => {
       try {
         setPageLoading(true);
-        const response = await apiRequest("GET", ENDPOINTS.auth.me);
+        const [response, organizationResponse] = await Promise.all([
+          apiRequest("GET", ENDPOINTS.auth.me),
+          apiRequest("GET", ENDPOINTS.sellers.myOrganizations, { limit: 100 }).catch(() => null),
+        ]);
         if (!isMounted) return;
 
         const user = response?.data || response || {};
@@ -2010,11 +2027,6 @@ const SellerOnboarding = () => {
               },
         );
 
-        const organizationResponse = await apiRequest(
-          "GET",
-          ENDPOINTS.sellers.myOrganizations,
-          { limit: 100 },
-        ).catch(() => null);
         if (!isMounted) return;
         const onboardingOrganization = pickOnboardingOrganization(
           unwrapOrganizationList(organizationResponse),
@@ -4043,9 +4055,6 @@ const SellerOnboarding = () => {
             }
             setKycSubmittedApi(true);
             setRequiresKycRefresh(false);
-            await dispatch(
-              fetchAuthStatus({ token: onboardingToken, force: true }),
-            );
             return true;
           } catch (error) {
             handleOnboardingError(error, "Unable to submit KYC details", 1);
@@ -4096,7 +4105,6 @@ const SellerOnboarding = () => {
       await dispatch(
         updateSellerOnboardingProfile(buildProfilePayload()),
       ).unwrap();
-      await dispatch(fetchAuthStatus({ token: onboardingToken })).unwrap();
       setStep(3);
     } catch (error) {
       handleOnboardingError(error, "Unable to save business details", 2);

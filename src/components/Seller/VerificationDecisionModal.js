@@ -45,6 +45,7 @@ const VerificationDecisionModal = ({
   const [rejectionFields, setRejectionFields] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [rejectionFieldsError, setRejectionFieldsError] = useState("");
 
   useEffect(() => {
     if (isOpen) {
@@ -54,6 +55,7 @@ const VerificationDecisionModal = ({
       setReference("");
       setRejectionFields([]);
       setError("");
+      setRejectionFieldsError("");
     }
   }, [isOpen, defaultDecision]);
 
@@ -87,16 +89,14 @@ const VerificationDecisionModal = ({
       return;
     }
 
-    if (needsReason && !rejectionReason.trim()) {
-      setError(`${rejectionLabel} is required`);
-      return;
-    }
-    if (needsReason && rejectionFieldOptions.length && !rejectionFields.length) {
-      setError("Select at least one rejected detail.");
-      return;
-    }
-
-    setError("");
+    const missingReason = needsReason && !rejectionReason.trim();
+    const missingRejectedDetails =
+      needsReason && rejectionFieldOptions.length > 0 && !rejectionFields.length;
+    setError(missingReason ? `${rejectionLabel} is required` : "");
+    setRejectionFieldsError(
+      missingRejectedDetails ? "Select at least one rejected detail." : "",
+    );
+    if (missingReason || missingRejectedDetails) return;
     setLoading(true);
     try {
       await onSubmit(
@@ -127,7 +127,7 @@ const VerificationDecisionModal = ({
           <input id="verification-provider-reference" className="admin-input" value={reference} placeholder={referenceConfig?.placeholder ?? referencePlaceholder}
             onChange={(event) => setReference(event.target.value)} autoComplete="off" />
         </div>}
-        {!showNoteField && (
+        {!showNoteField && options.length > 1 && (
           <div className="space-y-1">
             <label className="block text-sm font-medium text-gray-700">
               {decisionLabel}
@@ -139,6 +139,7 @@ const VerificationDecisionModal = ({
                 setDecision(e.target.value);
                 setReference("");
                 setError("");
+                setRejectionFieldsError("");
               }}
             >
               {options.map((opt) => (
@@ -153,23 +154,36 @@ const VerificationDecisionModal = ({
         {needsReason && !showNoteField && (
           <div className="space-y-1">
             {rejectionFieldOptions.length > 0 && (
-              <fieldset className="mb-3 space-y-2">
-                <legend className="text-sm font-medium text-gray-700">Select rejected details</legend>
+              <fieldset
+                className="mb-3 space-y-2"
+                aria-required="true"
+              >
+                <legend className="text-sm font-medium text-gray-700">
+                  Select rejected details <span className="text-red-500">*</span>
+                </legend>
                 {rejectionFieldOptions.map((option) => (
                   <label key={option.value} className="flex items-center gap-2 text-sm text-gray-700">
                     <input
                       type="checkbox"
                       checked={rejectionFields.includes(option.value)}
+                      aria-invalid={Boolean(rejectionFieldsError)}
+                      aria-describedby={rejectionFieldsError ? "rejection-fields-error" : undefined}
                       onChange={(event) => {
                         setRejectionFields((current) => event.target.checked
                           ? [...current, option.value]
                           : current.filter((value) => value !== option.value));
                         setError("");
+                        setRejectionFieldsError("");
                       }}
                     />
                     {option.label}
                   </label>
                 ))}
+                {rejectionFieldsError && (
+                  <p id="rejection-fields-error" className="text-xs text-red-600">
+                    {rejectionFieldsError}
+                  </p>
+                )}
               </fieldset>
             )}
             <label className="block text-sm font-medium text-gray-700">

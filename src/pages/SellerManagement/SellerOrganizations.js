@@ -1491,13 +1491,13 @@ const SellerOrganizations = () => {
                       <IconButton title="Edit" icon={<MdEdit size={18} />} onClick={() => openEdit(organization)} disabled={submitting} />
 	                      {!isSellerRole && (
 	                        <>
-                          {organization.kycStatus !== "verified" && <IconButton title="Approve KYC" icon={<MdVerifiedUser size={18} />} tone="green" onClick={() => approveKyc(organization)} disabled={submitting} />}
+                          {["submitted", "under_review"].includes(organization.kycStatus) && <IconButton title="Approve KYC" icon={<MdVerifiedUser size={18} />} tone="green" onClick={() => approveKyc(organization)} disabled={submitting} />}
                           {!["not_submitted", "rejected", "resubmit_required"].includes(organization.kycStatus || "not_submitted") && <IconButton title="Reject KYC" icon={<MdClose size={18} />} tone="red" onClick={() => openReviewAction("kyc_reject", organization)} disabled={submitting} />}
                           {organization.kycStatus === "verified" && <>
-                            {organization.bankVerificationStatus !== "verified" && organization.bankVerificationStatus !== "not_submitted" && <IconButton title="Approve Bank" icon={<MdAccountBalance size={18} />} tone="green" onClick={() => approveBank(organization)} disabled={submitting} />}
+                            {organization.bankVerificationStatus === "submitted" && <IconButton title="Approve Bank" icon={<MdAccountBalance size={18} />} tone="green" onClick={() => approveBank(organization)} disabled={submitting} />}
                             {!["not_submitted", "rejected", "resubmit_required"].includes(organization.bankVerificationStatus || "not_submitted") && <IconButton title="Reject Bank" icon={<MdClose size={18} />} tone="red" onClick={() => openReviewAction("bank_reject", organization)} disabled={submitting} />}
                             {organization.bankVerificationStatus === "verified" && <>
-                              {!["approved", "active"].includes(organization.approvalStatus) && organization.approvalStatus !== "blocked" && <button type="button" className="rounded-md bg-[#208a3c] px-2.5 py-1.5 text-xs font-semibold text-white" onClick={() => approveOrganization(organization)} disabled={submitting}>Approve Store</button>}
+                              {!["approved", "active"].includes(organization.approvalStatus) && organization.approvalStatus !== "blocked" && organization.approvalStatus !== "rejected" && <button type="button" className="rounded-md bg-[#208a3c] px-2.5 py-1.5 text-xs font-semibold text-white" onClick={() => approveOrganization(organization)} disabled={submitting}>Approve Store</button>}
                               {organization.approvalStatus !== "rejected" && <IconButton title="Reject Store" icon={<MdClose size={18} />} tone="red" onClick={() => openReviewAction("reject", organization)} disabled={submitting} />}
                               {["approved", "active"].includes(organization.approvalStatus) && (organization.goLiveStatus === "live"
                                 ? <IconButton title="Revoke Go Live" icon={<MdClose size={18} />} tone="red" onClick={() => openReviewAction("golive_revoke", organization)} disabled={submitting} />
