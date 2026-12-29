@@ -667,12 +667,12 @@ const hasCompleteBankDetails = (bankDetails = {}) =>
     bankDetails?.bankName,
   );
 
-const formatAddress = (address = {}) =>
+const formatAddress = (address = {}, formatState = (value) => value) =>
   [
     address.line1,
     address.line2,
     address.city,
-    address.state,
+    formatState(address.state),
     address.postalCode || address.pincode,
     address.country,
   ]
@@ -987,13 +987,15 @@ const getOrgContextActions = (organization) => {
     "rejected",
     "resubmit_required",
   ].includes(normalizedBankStatus);
+  const canApproveKyc = ["submitted", "under_review"].includes(normalizedKycStatus);
+  const canApproveBank = normalizedBankStatus === "submitted";
   const approved = ["approved", "active"].includes(approvalStatus);
   const blocked = approvalStatus === "blocked";
   const rejected = approvalStatus === "rejected";
   const live = goLiveStatus === "live";
   const acts = [];
 
-  if (!kycOk) {
+  if (!kycOk && canApproveKyc) {
     acts.push({
       id: "kyc_approve",
       label: "Approve KYC",
@@ -1012,8 +1014,7 @@ const getOrgContextActions = (organization) => {
     });
   }
 
-  const bankNeedsApproval = !bankOk;
-  if (kycOk && normalizedBankStatus !== "not_submitted" && bankNeedsApproval) {
+  if (kycOk && !bankOk && canApproveBank) {
     acts.push({
       id: "bank_approve",
       label: "Approve Bank",
@@ -1032,7 +1033,7 @@ const getOrgContextActions = (organization) => {
     });
   }
 
-  if (kycOk && bankOk && !approved && !blocked) {
+  if (kycOk && bankOk && !approved && !blocked && !rejected) {
     acts.push({
       id: "org_approve",
       label: "Approve Store",
@@ -1178,6 +1179,48 @@ const UserDetails = () => {
     getPrimaryOrganization(organizations) ||
     user.organization ||
     {};
+  const readLocationValue = (value) => {
+    if (value && typeof value === "object") {
+      return String(
+        value.name || value.label || value.value || value._id || value.id || "",
+      ).trim();
+    }
+    return String(value || "").trim();
+  };
+  const organizationCountryName =
+    readLocationValue(primaryOrganization.billingAddress?.country) ||
+    readLocationValue(primaryOrganization.pickupAddress?.country) ||
+    readLocationValue(sellerProfile.businessAddress?.country) ||
+    "India";
+  const locationCountries = useDropdownOptions("countries", { limit: 250 });
+  const organizationCountry = locationCountries.options.find(
+    (option) =>
+      [option.id, option.value, option.label].some(
+        (candidate) =>
+          String(candidate || "").toLowerCase() ===
+          String(organizationCountryName).toLowerCase(),
+      ),
+  );
+  const organizationStates = useDropdownOptions(
+    "states",
+    { parentId: organizationCountry?.id || "", limit: 250 },
+    { enabled: Boolean(organizationCountry?.id) },
+  );
+  const formatSellerState = (value) => {
+    const stateValue = readLocationValue(value);
+    if (!stateValue) return "";
+    return (
+      organizationStates.options.find(
+        (option) =>
+          String(option.id || "") === stateValue ||
+          String(option.value || "") === stateValue ||
+          String(option.label || "").toLowerCase() === stateValue.toLowerCase(),
+      )?.label ||
+      (value && typeof value === "object"
+        ? readLocationValue(value.name || value.label || value.value)
+        : stateValue)
+    );
+  };
   const verificationMetadata = useMemo(
     () => ({
       ...(sellerProfile.metadata || {}),
@@ -2626,6 +2669,7 @@ const UserDetails = () => {
                                     <p className="text-sm text-gray-800 leading-relaxed">
                                       {formatAddress(
                                         organization.billingAddress,
+                                        formatSellerState,
                                       ) || "—"}
                                     </p>
                                   </div>
@@ -2638,6 +2682,7 @@ const UserDetails = () => {
                                     <p className="text-sm text-gray-800 leading-relaxed">
                                       {formatAddress(
                                         organization.pickupAddress,
+                                        formatSellerState,
                                       ) || "—"}
                                     </p>
                                   </div>
@@ -2650,6 +2695,7 @@ const UserDetails = () => {
                                     <p className="text-sm text-gray-800 leading-relaxed">
                                       {formatAddress(
                                         organization.returnAddress,
+                                        formatSellerState,
                                       ) || "—"}
                                     </p>
                                   </div>
@@ -2666,7 +2712,7 @@ const UserDetails = () => {
                             <div className="grid grid-cols-1 gap-x-6 md:grid-cols-3">
                               <Row
                                 label="Tax State"
-                                value={organization.taxSettings?.state}
+                                value={formatSellerState(organization.taxSettings?.state)}
                               />
                               <Row
                                 label="Invoice Prefix"
@@ -2676,7 +2722,7 @@ const UserDetails = () => {
                               />
                               <Row
                                 label="Invoice State"
-                                value={organization.invoiceSettings?.state}
+                                value={formatSellerState(organization.invoiceSettings?.state)}
                               />
                               <Row
                                 label="Payout Schedule"

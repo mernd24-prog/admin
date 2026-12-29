@@ -21,9 +21,9 @@ const ForgotPasswordPage = () => {
         title="Reset Your Password"
         subTitle="Enter your email and we’ll send you a password reset OTP."
         onSubmit={auth.handleForgotPasswordSubmit}
-        bottomText="Don't have an account?"
-        linkText="Register now"
-        onLinkClick={auth.goToRegister}
+        bottomText="Remember your password?"
+        linkText="Back to Login"
+        onLinkClick={() => auth.goToLogin({ reset: true })}
         cardClassName="min-h-[210px] py-[38px]"
       >
         <div className="relative z-10 flex flex-col gap-4">
