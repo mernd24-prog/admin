@@ -17,9 +17,10 @@ import {
   PageHeader,
   DataTable,
   ConfirmModal,
-  ExportButton,
   SellerIdentity,
+  BulkActionBar,
 } from "../../../components/Shared";
+import { ExportButton } from "../../../components/Atoms/buttons/exportImport";
 import PermissionGuard from "../../../components/Atoms/PermissionGuard/PermissionGuard";
 import { ACTIONS } from "../../../_helpers/usePermission";
 import { useListPage } from "../../../hooks/useListPage";
@@ -33,6 +34,10 @@ import { getList } from "../../../Redux/productSlice";
 import { getAllSellerList } from "../../../Redux/StoreSlice";
 import { transformArray } from "../../../_helpers/globalFunctions";
 import DefaultModal from "../../../components/Atoms/Modal/DefaultRightSideModal";
+import { truncateToWordBoundary } from "../../../utils/formatters";
+import { exportToExcelWorkbook } from "../../../_helpers/exportToCsv";
+import { apiRequest } from "../../../_helpers/apiConfig";
+import { ENDPOINTS } from "../../../_helpers/endpoints";
 
 const idFromRecord = (item = {}) =>
   item?.familyCode || item?.code || item?.id || "";
@@ -87,6 +92,7 @@ const ProductFamilies = () => {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [toggleTarget, setToggleTarget] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [selectedKeys, setSelectedKeys] = useState([]);
   const [filters, setFilters] = useState({
     search: "",
@@ -134,7 +140,6 @@ const ProductFamilies = () => {
   }, [dispatch, toQueryParams]);
 
   useEffect(() => {
-    setSelectedKeys([]);
     load();
   }, [load]);
 
@@ -167,6 +172,106 @@ const ProductFamilies = () => {
     list.clearFilters();
     list.setSearch("");
     list.setPage(1);
+  };
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const params = toQueryParams();
+      const requestParams = {
+        limit: 100,
+        q: params.search || undefined,
+        status: params.status || undefined,
+        sortBy: params.sortBy,
+        sortDir: params.sortDir,
+      };
+      const getListPayload = (value, depth = 0) => {
+        if (!value || typeof value !== "object" || depth > 8) return null;
+        if (Array.isArray(value)) return { list: value };
+
+        const listKeys = ["list", "items", "productFamilies", "families", "results", "records", "rows"];
+        for (const key of listKeys) {
+          if (Array.isArray(value[key])) {
+            return {
+              ...value,
+              list: value[key],
+              total: value.total ?? value.count ?? value.meta?.total,
+            };
+          }
+        }
+
+        const preferredKeys = ["data", "normalized", "raw", "result", "payload"];
+        for (const key of preferredKeys) {
+          const result = getListPayload(value[key], depth + 1);
+          if (result) return result;
+        }
+        for (const [key, child] of Object.entries(value)) {
+          if (preferredKeys.includes(key)) continue;
+          const result = getListPayload(child, depth + 1);
+          if (result) return result;
+        }
+        return null;
+      };
+
+      const fetchPage = (page) =>
+        apiRequest("GET", ENDPOINTS.platform.productFamilies, {
+          ...requestParams,
+          page,
+        });
+      const firstResponse = await fetchPage(1);
+      const firstPayload = getListPayload(firstResponse);
+      if (!firstPayload) throw new Error("Could not read product family data");
+
+      const rows = [...firstPayload.list];
+      const reportedTotal = Number(firstPayload.total || 0);
+      const totalPages = reportedTotal
+        ? Math.ceil(reportedTotal / requestParams.limit)
+        : null;
+      let page = 2;
+
+      while (
+        totalPages ? page <= totalPages : rows.length % requestParams.limit === 0
+      ) {
+        const response = await fetchPage(page);
+        const pagePayload = getListPayload(response);
+        if (!pagePayload || !pagePayload.list.length) break;
+        rows.push(...pagePayload.list);
+        if (!totalPages && pagePayload.list.length < requestParams.limit) break;
+        page += 1;
+      }
+
+      if (!rows.length) {
+        toast.info("No product families available to export");
+        return;
+      }
+
+      const exported = exportToExcelWorkbook(
+        [
+          {
+            name: "Product Families",
+            data: rows,
+            columns: [
+              { key: "familyCode", label: "Family Code", value: (row) => row.familyCode || row.code || "" },
+              { key: "title", label: "Title", value: (row) => row.title || row.name || "" },
+              { key: "category", label: "Category", value: (row) => row.category || "" },
+              { key: "seller", label: "Seller", value: (row) => row.storeName || row.organizationName || row.sellerName || row.sellerId || "" },
+              { key: "variantAxes", label: "Variant Axes", value: (row) => Array.isArray(row.variantAxes) ? row.variantAxes.join(", ") : "" },
+              { key: "status", label: "Status", value: (row) => row.status || "" },
+            ],
+          },
+        ],
+        "product-families.xlsx",
+      );
+      if (exported === false) {
+        toast.error("Unable to export product families");
+        return;
+      }
+      toast.success(`Exported ${rows.length} product famil${rows.length === 1 ? "y" : "ies"}`);
+    } catch (error) {
+      toast.error(error?.message || "Unable to export product families");
+    } finally {
+      setExporting(false);
+    }
   };
 
   const handleBulkAction = async (action, rows) => {
@@ -345,14 +450,22 @@ const ProductFamilies = () => {
 
   const columns = useMemo(
     () => [
-      {
-        key: "familyCode",
-        label: "Family Code",
-        sortable: true,
-        render: (v, row) => (
-          <span className="font-mono text-xs">{v || row.code}</span>
-        ),
-      },
+   {
+  key: "familyCode",
+  label: "Family Code",
+  sortable: true,
+  render: (v, row) => {
+    const value = v || row.code || "";
+    return (
+      <span
+        className="font-mono text-xs curosor-default text-gray-700"
+        title={value || "N/A"}
+      >
+        {truncateToWordBoundary(value, 36)}
+      </span>
+    );
+  },
+},
       {
         key: "title",
         label: "Title",
@@ -404,13 +517,6 @@ const ProductFamilies = () => {
     [],
   );
 
-  const exportData = useMemo(() => {
-    if (selectedKeys.length > 0) {
-      return families.filter((f) => selectedKeys.includes(idFromRecord(f)));
-    }
-    return families;
-  }, [families, selectedKeys]);
-
   return (
     <div>
       <PageHeader
@@ -421,19 +527,11 @@ const ProductFamilies = () => {
           { label: "Product Families" },
         ]}
         actions={
-          <div className="flex items-center gap-3">
-            <ExportButton
-              data={exportData}
-              filename="product-families"
-              columns={columns}
-              requiredModule="products"
-            />
-            <PermissionGuard module="products" action={ACTIONS.CREATE} hide>
-              <button onClick={() => setIsModalOpen(true)}>
-                <MdAdd size={16} /> Add Family
-              </button>
-            </PermissionGuard>
-          </div>
+          <PermissionGuard module="products" action={ACTIONS.CREATE} hide>
+            <button onClick={() => setIsModalOpen(true)}>
+              <MdAdd size={16} /> Add Family
+            </button>
+          </PermissionGuard>
         }
       />
 
@@ -444,6 +542,16 @@ const ProductFamilies = () => {
             setSelectedRow={setSelectedKeys}
             filters={filters}
             setFilters={setFilters}
+            searchActions={
+              <ExportButton
+                label={exporting ? "Exporting…" : "Export"}
+                onClick={handleExport}
+                loading={exporting}
+                disabled={selector.loading}
+              />
+            }
+            onRefresh={load}
+            refreshLoading={selector.loading}
             isSearchShow={true}
             isActivationStatus={true}
             activationStatusOptions={[
@@ -480,6 +588,14 @@ const ProductFamilies = () => {
             selectable
             selectedKeys={selectedKeys}
             onSelectionChange={setSelectedKeys}
+            bulkActionBar={
+              <BulkActionBar
+                selectedCount={selectedKeys.length}
+                totalCount={families.length}
+                onClear={() => setSelectedKeys([])}
+                module="products"
+              />
+            }
             rowKey={(row) => idFromRecord(row)}
             emptyText="No product families found."
             emptyIcon={<MdFamilyRestroom size={40} className="text-gray-200" />}
@@ -644,10 +760,9 @@ const ProductFamilies = () => {
 
             <div className="space-y-2.5">
               {(formData.variantAxes || []).map((axis, idx) => (
-                <div key={`axis-${idx}`} className="relative">
+                <div key={`axis-${idx}`} className="relative pt-7">
                   <FormInput
                     className="!mb-0"
-                    inputClassName="pr-9"
                     name={`variant-axis-${idx}`}
                     value={axis}
                     onChange={(e) => {
@@ -667,19 +782,20 @@ const ProductFamilies = () => {
 
                   <button
                     type="button"
-                    className="absolute right-2.5 top-1.5 rounded p-1 text-gray-400 transition hover:bg-red-50 hover:text-red-500"
+                    className="absolute right-0 -top-0.5 shrink-0 rounded-md px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50 hover:text-red-700"
                     onClick={() => {
                       setFormData((p) => ({
                         ...p,
                         variantAxes: (p.variantAxes || []).filter(
                           (_, i) => i !== idx,
-                        ) || [""],
+                        ),
                       }));
                       setErrors((p) => ({ ...p, variantAxes: undefined }));
                     }}
                     title="Remove axis"
+                    aria-label={`Remove variant axis ${idx + 1}`}
                   >
-                    <MdClose size={16} />
+                    Remove
                   </button>
                 </div>
               ))}
@@ -721,38 +837,53 @@ const ProductFamilies = () => {
               {(formData.baseAttributes || []).map((row, idx) => (
                 <div
                   key={`attr-${idx}`}
-                  className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                  className="relative pt-7"
                 >
-                  {/* Key */}
-                  <FormInput
-                    className="!mb-0"
-                    name={`base-attribute-key-${idx}`}
-                    placeholder="Attribute key"
-                    value={row.key}
-                    onChange={(e) => {
+                  <button
+                    type="button"
+                    className="absolute right-0 -top-0.5 shrink-0 rounded-md px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50 hover:text-red-700"
+                    onClick={() => {
                       setFormData((p) => ({
                         ...p,
-                        baseAttributes: (p.baseAttributes || []).map((r, i) =>
-                          i === idx
-                            ? {
-                                ...r,
-                                key: e.target.value,
-                              }
-                            : r,
+                        baseAttributes: (p.baseAttributes || []).filter(
+                          (_, i) => i !== idx,
                         ),
                       }));
                       setErrors((p) => ({ ...p, baseAttributes: undefined }));
                     }}
-                    maxLength={FIELD_LIMITS.attributeKey}
-                    limitMessage={`Attribute key cannot exceed ${FIELD_LIMITS.attributeKey} characters.`}
-                    error={errors.baseAttributes?.[idx]?.key}
-                  />
+                    title="Remove attribute"
+                    aria-label={`Remove attribute ${idx + 1}`}
+                  >
+                    Remove
+                  </button>
 
-                  {/* Value + Remove */}
-                  <div className="relative">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <FormInput
                       className="!mb-0"
-                      inputClassName="pr-9"
+                      name={`base-attribute-key-${idx}`}
+                      placeholder="Attribute key"
+                      value={row.key}
+                      onChange={(e) => {
+                        setFormData((p) => ({
+                          ...p,
+                          baseAttributes: (p.baseAttributes || []).map((r, i) =>
+                            i === idx
+                              ? {
+                                  ...r,
+                                  key: e.target.value,
+                                }
+                              : r,
+                          ),
+                        }));
+                        setErrors((p) => ({ ...p, baseAttributes: undefined }));
+                      }}
+                      maxLength={FIELD_LIMITS.attributeKey}
+                      limitMessage={`Attribute key cannot exceed ${FIELD_LIMITS.attributeKey} characters.`}
+                      error={errors.baseAttributes?.[idx]?.key}
+                    />
+
+                    <FormInput
+                      className="!mb-0"
                       name={`base-attribute-value-${idx}`}
                       placeholder="Attribute value"
                       value={row.value}
@@ -775,23 +906,6 @@ const ProductFamilies = () => {
                       limitMessage={`Attribute value cannot exceed ${FIELD_LIMITS.attributeValue} characters.`}
                       error={errors.baseAttributes?.[idx]?.value}
                     />
-
-                    <button
-                      type="button"
-                      className="absolute right-2.5 top-1.5 rounded p-1 text-gray-400 transition hover:bg-red-50 hover:text-red-500"
-                      onClick={() => {
-                        setFormData((p) => ({
-                          ...p,
-                          baseAttributes: (p.baseAttributes || []).filter(
-                            (_, i) => i !== idx,
-                          ) || [emptyAttribute],
-                        }));
-                        setErrors((p) => ({ ...p, baseAttributes: undefined }));
-                      }}
-                      title="Remove attribute"
-                    >
-                      <MdClose size={16} />
-                    </button>
                   </div>
                 </div>
               ))}
