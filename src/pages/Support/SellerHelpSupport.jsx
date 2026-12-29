@@ -665,7 +665,11 @@ const SellerHelpSupport = () => {
 
                 <Info
                   label="User Type"
-                  value={selectedQuery.userType || "seller"}
+                  value={
+                    <span className="capitalize">
+                      {selectedQuery.userType || "seller"}
+                    </span>
+                  }
                 />
 
                 <Info label="Email" value={selectedQuery.userEmail || "N/A"} />
