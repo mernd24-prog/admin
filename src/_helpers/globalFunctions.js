@@ -3,7 +3,7 @@ import {
   formatDate as _formatDate,
   formatDateTime as _formatDateTime,
 } from "../utils/formatters";
-import { apiRequestImage } from "./apiConfig";
+import { apiRequest, apiRequestImage } from "./apiConfig";
 import { useState } from "react";
 import { saveAs } from "file-saver";
 import * as XLSX from "xlsx";
@@ -204,18 +204,37 @@ export const uploadDocumentFile = async (file, moduleName = "DEFAULT") => {
 export const uploadVideoFile = async (file, moduleName = "DEFAULT") => {
   if (!file) throw new Error("No file provided");
 
-  const formData = new FormData();
-  formData.append("file", file);
-  formData.append("module", moduleName);
-  formData.append("type", "product-video");
-
   try {
-    const response = await apiRequestImage(
-      "POST",
-      "/file-uploader/upload-video",
-      formData,
-    );
-    const payload = response?.data || response || {};
+    const signedResponse = await apiRequest("POST", "/file-uploader/upload-video/sign", {
+      module: moduleName,
+      videoType: "product-video",
+      mimeType: file.type,
+      size: file.size,
+    });
+    const signed = signedResponse?.data || {};
+    if (file.size > Number(signed.maxBytes || 0)) {
+      throw new Error("Video exceeds the 100MB upload limit");
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("api_key", signed.apiKey);
+    formData.append("timestamp", String(signed.timestamp));
+    formData.append("signature", signed.signature);
+    for (const [key, value] of Object.entries(signed.params || {})) {
+      formData.append(key, String(value));
+    }
+
+    const cloudinaryResponse = await fetch(signed.uploadUrl, { method: "POST", body: formData });
+    const cloudinaryPayload = await cloudinaryResponse.json().catch(() => ({}));
+    if (!cloudinaryResponse.ok) {
+      throw new Error(cloudinaryPayload?.error?.message || "Direct video upload failed");
+    }
+
+    const completedResponse = await apiRequest("POST", "/file-uploader/upload-video/complete", {
+      publicId: cloudinaryPayload.public_id,
+    });
+    const payload = completedResponse?.data || {};
     const videoURL =
       payload?.videoURL ||
       payload?.url ||

@@ -3520,11 +3520,11 @@ export default function ProductManagementUI() {
       return;
     }
 
-    // Maximum video size: 50 MB
-    const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
+    // Keep the client-side limit aligned with the backend direct upload limit.
+    const MAX_VIDEO_SIZE = 100 * 1024 * 1024;
 
     if (file.size > MAX_VIDEO_SIZE) {
-      toast.error("Video size must be 50 MB or less");
+      toast.error("Video size must be 100 MB or less");
       return;
     }
 

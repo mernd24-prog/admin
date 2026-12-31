@@ -1255,6 +1255,10 @@ const SellerOnboarding = () => {
   const [requiresKycRefresh, setRequiresKycRefresh] = useState(false);
   const [kycErrors, setKycErrors] = useState({});
   const [profileErrors, setProfileErrors] = useState({});
+  const [businessCorrections, setBusinessCorrections] = useState({
+    gstNumber: false,
+    gstCertificate: false,
+  });
   const [showBankProofGuidance, setShowBankProofGuidance] = useState(false);
   const [reviewImagePreview, setReviewImagePreview] = useState(null);
   const [aadhaarOtpModalOpen, setAadhaarOtpModalOpen] = useState(false);
@@ -1343,6 +1347,7 @@ const SellerOnboarding = () => {
   useEffect(() => {
     if (!draftLoaded || flowState?.kycStatus !== "rejected") return;
     const rejectedFields = new Set(JSON.parse(rejectedKycFieldsKey));
+    setBusinessCorrections({ gstNumber: false, gstCertificate: false });
     setKycErrors((previous) => ({
       ...previous,
       ...(rejectedFields.has("pan")
@@ -3075,6 +3080,10 @@ const SellerOnboarding = () => {
         documentReferencesRef.current.set(ready.url, ready.documentId);
         setDocumentUrls(prev => ({ ...prev, [urlKey]: ready.url }));
         setKycErrors(prev => ({ ...prev, [fieldName]: null }));
+        if (fieldName === "gstCertificateFile") {
+          setBusinessCorrections((previous) => ({ ...previous, gstCertificate: true }));
+          setProfileErrors((previous) => ({ ...previous, gstCertificateFile: null }));
+        }
         setDocumentUploadStatus(prev => ({ ...prev, [fieldName]: "" }));
       }
       return { documentId: ready.documentId };
@@ -3403,7 +3412,18 @@ const SellerOnboarding = () => {
       }
       return nextForm;
     });
-    setProfileErrors((prev) => ({ ...prev, [name]: null }));
+    const isRejectedGst = name === "gstNumber" &&
+      (flowState?.sellerProfile?.kycRejectedFields || flowState?.kycRejectedFields || []).includes("gst");
+    setProfileErrors((prev) => ({
+      ...prev,
+      [name]: isRejectedGst ? getGstValidationError(nextValue) || null : null,
+    }));
+    if (name === "gstNumber") {
+      setBusinessCorrections((previous) => ({
+        ...previous,
+        gstNumber: !getGstValidationError(nextValue),
+      }));
+    }
     if (name === "gstNumber")
       setKycErrors((prev) => ({ ...prev, gstNumber: null }));
   };
@@ -4349,21 +4369,27 @@ const SellerOnboarding = () => {
     flowState?.organization?.stepRejections ||
     flowState?.sellerProfile?.metadata?.stepRejections ||
     {};
-  const businessRejectionMessage = [
-    stepRejections.gst,
-    stepRejections.address,
-    stepRejections.documents,
-  ]
-    .map((message) => String(message || "").trim())
-    .filter(Boolean)
-    .join(" ") ||
-    (editSection === "business"
+  const rejectedBusinessFields = new Set(
+    flowState?.sellerProfile?.kycRejectedFields || flowState?.kycRejectedFields || [],
+  );
+  const unresolvedBusinessRejections = [
+    ...((rejectedBusinessFields.has("gst") || stepRejections.gst) &&
+    !(businessCorrections.gstNumber && businessCorrections.gstCertificate)
+      ? ["GST number and GST certificate"]
+      : []),
+    ...(rejectedBusinessFields.has("address") || stepRejections.address ? ["business address"] : []),
+    ...(rejectedBusinessFields.has("documents") || stepRejections.documents ? ["business documents"] : []),
+  ];
+  const businessRejectionMessage = unresolvedBusinessRejections.length
+    ? `${[...new Set(unresolvedBusinessRejections)].join(" and ")} need updates.`
+    : (editSection === "business" && rejectedBusinessFields.size === 0 &&
+      !stepRejections.gst && !stepRejections.address && !stepRejections.documents
       ? flowState?.organization?.rejectionReason ||
         flowState?.sellerProfile?.organizationRejectionReason ||
         flowState?.kycRejectionReason ||
         flowState?.sellerProfile?.kycRejectionReason ||
         flowState?.sellerProfile?.rejectionReason ||
-        "Please review and update the rejected business details."
+        ""
       : "");
 
   if (
@@ -4909,7 +4935,7 @@ const SellerOnboarding = () => {
                       ref={gstNumberRef}
                       name="gstNumber"
                       placeholder="GST Number"
-                      className={`${STEP_ONE_INPUT_CLASS}${editSection === "business" && (flowState?.sellerProfile?.kycRejectedFields || flowState?.kycRejectedFields || []).includes("gst") ? " border-red-500 ring-1 ring-red-300" : ""}`}
+                      className={`${STEP_ONE_INPUT_CLASS}${profileErrors.gstNumber ? " border-red-500 ring-1 ring-red-300" : ""}`}
                       value={profileForm.gstNumber}
                       onChange={onProfileChange}
                       maxLength={15}
@@ -5090,7 +5116,7 @@ const SellerOnboarding = () => {
                       required
                       file={profileForm.gstCertificateFile}
                       existingUrl={documentUrls.gstCertificateUrl}
-                      error={profileErrors.gstCertificateFile || (editSection === "business" && (flowState?.sellerProfile?.kycRejectedFields || flowState?.kycRejectedFields || []).includes("gst") ? "Admin requested a corrected GST certificate." : "")}
+                      error={profileErrors.gstCertificateFile || (editSection === "business" && rejectedBusinessFields.has("gst") && !businessCorrections.gstCertificate ? "Admin requested a corrected GST certificate." : "")}
                       accept={KYC_DOCUMENT_ACCEPT}
                       onDrop={onGstCertificateDrop}
                       onChange={onGstCertificateFileChange}
