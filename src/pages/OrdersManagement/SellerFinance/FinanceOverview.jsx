@@ -327,7 +327,7 @@ export default function FinanceOverview() {
             Number(codSummary.outstandingAmount || 0) > 0) && (
             <div className="order-6">
               <ContentPanel
-                title="COD collections"
+                title="COD Collections"
                 description="Track your COD collections and outstanding balances."
                 bodyClassName="p-0"
               >
@@ -517,7 +517,7 @@ export default function FinanceOverview() {
           </ContentPanel>
 
           <ContentPanel
-            title="Earnings breakdown"
+            title="Earnings Breakdown"
             description="How gross sales become net earnings before COD recovery."
             bodyClassName="p-4"
           >

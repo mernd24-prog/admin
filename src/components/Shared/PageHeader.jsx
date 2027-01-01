@@ -71,7 +71,7 @@ const PageHeader = ({
   const showBackBtn = showBack || !!backPath || !!onBack;
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-5">
+    <div className="flex w-full flex-col gap-3 mb-5 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex items-start gap-3">
         {/* Back button */}
         {showBackBtn && (

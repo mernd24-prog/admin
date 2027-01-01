@@ -71,6 +71,7 @@ export default function SearchComponent({
   requiredModule,
   searchDebounce = 0,
   searchActions,
+  searchActionsAfterStatus,
   defaultSearchOpen = false,
   exclusiveStatusFilters = false,
   filterGridClassName = "grid-cols-1 md:grid-cols-2 lg:grid-cols-6",
@@ -397,7 +398,7 @@ export default function SearchComponent({
           )}
         </div>
 
-        {(searchActions || isActionButton) && (
+        {(searchActions || searchActionsAfterStatus || isActionButton) && (
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             {searchActions}
 
@@ -464,6 +465,8 @@ export default function SearchComponent({
                 Delete
               </Button>
             )}
+
+            {searchActionsAfterStatus}
 
             <RefreshButton
               onClick={onRefresh}

@@ -4485,8 +4485,16 @@ const ReferralCommerce = () => {
                 label="Referral Code"
                 name="code"
                 value={parentFormik.values.code}
-                onChange={parentFormik.handleChange}
+                onChange={(event) => {
+                  parentFormik.setFieldValue(
+                    "code",
+                    event.target.value.slice(0, 32),
+                  );
+                }}
                 onBlur={parentFormik.handleBlur}
+                minLength={4}
+                maxLength={32}
+                limitMessage="Referral code cannot exceed 32 characters."
                 placeholder="Enter referral code"
                 error={parentFormik.touched.code && parentFormik.errors.code}
                 className="border-[var(--admin-field-line)] focus:border-[var(--admin-gold)] focus:ring-1 focus:ring-[var(--admin-gold)]"

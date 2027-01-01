@@ -47,6 +47,7 @@ import {
   BulkActionBar,
 } from "../../../components/Shared";
 import ConfirmModal from "../../../components/Shared/ConfirmModal";
+import Input from "../../../components/Atoms/Input/Input";
 import { getProductImages } from "../../../_helpers/productMedia";
 import { useListPage } from "../../../hooks/useListPage";
 import { getSelectedSellerOrganizationId } from "../../../_helpers/sellerOrganizationContext";
@@ -637,9 +638,14 @@ const ProductCatalog = () => {
       confirmLabel: "Confirm",
       variant: "warning",
     });
+    setDeactivationReason("");
+    setDeactivationReasonError("");
+    setDeactivationReasonTouched(false);
   };
 
   const [deactivationReason, setDeactivationReason] = useState("");
+  const [deactivationReasonError, setDeactivationReasonError] = useState("");
+  const [deactivationReasonTouched, setDeactivationReasonTouched] = useState(false);
   const executeToggleStatus = async (product, nextStatus) => {
     const apiPayload = {
       _id: [product?._id],
@@ -705,7 +711,7 @@ const ProductCatalog = () => {
       productIds: [],
       nextStatus,
       title:
-        nextStatus === "active" ? "Activate product?" : "Deactivate product?",
+        nextStatus === "active" ? "Activate Product?" : "Deactivate Product?",
       message: `This will mark "${
         data?.title || data?.name || "this product"
       }" as ${nextStatus}.`,
@@ -834,9 +840,21 @@ const ProductCatalog = () => {
   };
 
   const handleStatusConfirm = async () => {
-    if (!isSellerPanelUser && statusConfirmation.nextStatus === "inactive" && !deactivationReason.trim()) {
-      toast.error("Please enter a reason for deactivation.");
-      return;
+    if (!isSellerPanelUser && statusConfirmation.nextStatus === "inactive") {
+      setDeactivationReasonTouched(true);
+      const trimmedReason = deactivationReason.trim();
+      if (!trimmedReason) {
+        setDeactivationReasonError("Please enter a reason for deactivation.");
+        return;
+      }
+      if (trimmedReason.length < 10) {
+        setDeactivationReasonError("Reason must be at least 10 characters.");
+        return;
+      }
+      if (trimmedReason.length > 1000) {
+        setDeactivationReasonError("Reason must be no more than 1000 characters.");
+        return;
+      }
     }
     try {
       setLoading(true);
@@ -858,6 +876,8 @@ const ProductCatalog = () => {
 
       await fetchProductsList();
       setDeactivationReason("");
+      setDeactivationReasonError("");
+      setDeactivationReasonTouched(false);
     } catch (error) {
       toast.error(error?.message || error || "Action failed.");
     } finally {
@@ -916,8 +936,8 @@ const ProductCatalog = () => {
         nextStatus,
         title:
           nextStatus === "active"
-            ? "Activate selected products?"
-            : "Deactivate selected products?",
+            ? "Activate Selected Products?"
+            : "Deactivate Selected Products?",
         message: `This will mark ${selectedRow.length} selected product${
           selectedRow.length === 1 ? "" : "s"
         } as ${nextStatus}.`,
@@ -1112,7 +1132,11 @@ const ProductCatalog = () => {
           }
 
           return canToggleProduct(product) ? (
-            <div className="flex w-full items-center justify-center">
+            <div
+              className="flex w-full items-center justify-center"
+              onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => event.stopPropagation()}
+            >
               <ToggleButton
                 isToggle={isProductActive(product)}
                 handleClick={() => handleToggle(product)}
@@ -1347,8 +1371,8 @@ const ProductCatalog = () => {
         }}
         title={
           moderationTarget?.decision === "approve"
-            ? "Approve product?"
-            : "Reject product?"
+            ? "Approve Product?"
+            : "Reject Product?"
         }
         message={
           moderationTarget?.decision === "approve" ? (
@@ -1402,7 +1426,7 @@ const ProductCatalog = () => {
       <ConfirmModal
         open={Boolean(bulkDeleteConfirmation)}
         onClose={() => setBulkDeleteConfirmation(null)}
-        title="Delete selected products permanently?"
+        title="Delete Selected Products Permanently?"
         message={`This permanently deletes ${
           bulkDeleteConfirmation?.productIds?.length || 0
         } selected product(s). Products with order history will be blocked. This cannot be undone.`}
@@ -1423,18 +1447,51 @@ const ProductCatalog = () => {
         onConfirm={handleStatusConfirm}
       >
         {!isSellerPanelUser && statusConfirmation.nextStatus === "inactive" && (
-          <label className="block text-sm font-medium">
-            Reason for deactivation
-            <textarea
+          <div>
+            <Input
+              id="deactivation-reason"
+              name="deactivationReason"
+              labelName="Reason for deactivation"
+              type="textarea"
               value={deactivationReason}
-              onChange={(event) => setDeactivationReason(event.target.value)}
+              onChange={(event) => {
+                const value = event.target.value;
+                setDeactivationReason(value);
+                if (!deactivationReasonTouched) return;
+                const trimmedValue = value.trim();
+                if (!trimmedValue) {
+                  setDeactivationReasonError("Please enter a reason for deactivation.");
+                } else if (trimmedValue.length < 10) {
+                  setDeactivationReasonError("Reason must be at least 10 characters.");
+                } else if (trimmedValue.length > 1000) {
+                  setDeactivationReasonError("Reason must be no more than 1000 characters.");
+                } else {
+                  setDeactivationReasonError("");
+                }
+              }}
+              onBlur={() => {
+                setDeactivationReasonTouched(true);
+                const trimmedValue = deactivationReason.trim();
+                if (!trimmedValue) {
+                  setDeactivationReasonError("Please enter a reason for deactivation.");
+                } else if (trimmedValue.length < 10) {
+                  setDeactivationReasonError("Reason must be at least 10 characters.");
+                } else {
+                  setDeactivationReasonError("");
+                }
+              }}
+              minLength={10}
               maxLength={1000}
               rows={3}
               required
-              className="mt-2 w-full rounded-lg border border-gray-300 p-3"
+              error={deactivationReasonError}
+              className="w-full"
+              limitMessage="Reason must be between 10 and 1000 characters."
+              inputClassName="w-full"
               placeholder="Explain why this product is being deactivated. This reason will be shared with the seller."
             />
-          </label>
+          
+          </div>
         )}
       </ConfirmModal>
 

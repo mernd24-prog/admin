@@ -45,6 +45,8 @@ const emptyAttribute = { key: "", value: "" };
 const FIELD_LIMITS = {
   familyCode: 50,
   title: 200,
+  familyCodeMin: 3,
+  titleMin: 2,
   variantAxis: 50,
   attributeKey: 100,
   attributeValue: 500,
@@ -88,6 +90,7 @@ const ProductFamilies = () => {
 
   const [formData, setFormData] = useState(emptyForm);
   const [errors, setErrors] = useState({});
+  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [toggleTarget, setToggleTarget] = useState(null);
@@ -308,20 +311,27 @@ const ProductFamilies = () => {
     const nextErrors = {};
     const familyCode = String(formData.familyCode || "");
     const title = String(formData.title || "");
-    if (!familyCode.trim())
-      nextErrors.familyCode = "Required";
+    if (!familyCode.trim()) {
+      nextErrors.familyCode = "Family code is required.";
+    } else if (familyCode.trim().length < FIELD_LIMITS.familyCodeMin) {
+      nextErrors.familyCode = `Family code must be at least ${FIELD_LIMITS.familyCodeMin} characters.`;
+    }
     if (familyCode && !/^[A-Za-z0-9_-]+$/.test(familyCode)) {
       nextErrors.familyCode = "Use letters, numbers, underscores, or hyphens";
     }
     if (familyCode.length > FIELD_LIMITS.familyCode) {
       nextErrors.familyCode = `Family code cannot exceed ${FIELD_LIMITS.familyCode} characters`;
     }
-    if (!title.trim()) nextErrors.title = "Required";
+    if (!title.trim()) {
+      nextErrors.title = "Title is required.";
+    } else if (title.trim().length < FIELD_LIMITS.titleMin) {
+      nextErrors.title = `Title must be at least ${FIELD_LIMITS.titleMin} characters.`;
+    }
     if (title.length > FIELD_LIMITS.title) {
       nextErrors.title = `Title cannot exceed ${FIELD_LIMITS.title} characters`;
     }
     if (!String(formData.category || "").trim())
-      nextErrors.category = "Required";
+      nextErrors.category = "Category is required.";
 
     const variantAxisErrors = (formData.variantAxes || []).map((axis) =>
       String(axis || "").length > FIELD_LIMITS.variantAxis
@@ -354,6 +364,7 @@ const ProductFamilies = () => {
     setIsModalOpen(false);
     setFormData(emptyForm);
     setErrors({});
+    setHasAttemptedSubmit(false);
   };
 
   const toPayload = () => ({
@@ -370,6 +381,7 @@ const ProductFamilies = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setHasAttemptedSubmit(true);
     if (!validateForm()) return;
     setSaving(true);
     try {
@@ -432,6 +444,8 @@ const ProductFamilies = () => {
   };
 
   const openEdit = (row) => {
+    setErrors({});
+    setHasAttemptedSubmit(false);
     setFormData({
       _editingId: idFromRecord(row),
       familyCode: row.familyCode || row.code || "",
@@ -542,7 +556,7 @@ const ProductFamilies = () => {
             setSelectedRow={setSelectedKeys}
             filters={filters}
             setFilters={setFilters}
-            searchActions={
+            searchActionsAfterStatus={
               <ExportButton
                 label={exporting ? "Exporting…" : "Export"}
                 onClick={handleExport}
@@ -652,14 +666,25 @@ const ProductFamilies = () => {
               {/* Family Code */}
               <FormInput
                 label="Family Code"
+                required
+                minLength={FIELD_LIMITS.familyCodeMin}
                 name="familyCode"
                 value={formData.familyCode}
                 onChange={(e) => {
+                  const value = e.target.value;
                   setFormData((p) => ({
                     ...p,
-                    familyCode: e.target.value,
+                    familyCode: value,
                   }));
-                  setErrors((p) => ({ ...p, familyCode: undefined }));
+                  if (!hasAttemptedSubmit) return;
+                  const trimmedValue = value.trim();
+                  let familyCodeError;
+                  if (trimmedValue && trimmedValue.length < FIELD_LIMITS.familyCodeMin) {
+                    familyCodeError = `Family code must be at least ${FIELD_LIMITS.familyCodeMin} characters.`;
+                  } else if (value && !/^[A-Za-z0-9_-]+$/.test(value)) {
+                    familyCodeError = "Use letters, numbers, underscores, or hyphens.";
+                  }
+                  setErrors((p) => ({ ...p, familyCode: familyCodeError }));
                 }}
                 error={errors.familyCode}
                 disabled={Boolean(formData._editingId)}
@@ -670,14 +695,25 @@ const ProductFamilies = () => {
               {/* Title */}
               <FormInput
                 label="Title"
+                required
+                minLength={FIELD_LIMITS.titleMin}
                 name="title"
                 value={formData.title}
                 onChange={(e) => {
+                  const value = e.target.value;
                   setFormData((p) => ({
                     ...p,
-                    title: e.target.value,
+                    title: value,
                   }));
-                  setErrors((p) => ({ ...p, title: undefined }));
+                  if (!hasAttemptedSubmit) return;
+                  const trimmedValue = value.trim();
+                  setErrors((p) => ({
+                    ...p,
+                    title:
+                      trimmedValue && trimmedValue.length < FIELD_LIMITS.titleMin
+                        ? `Title must be at least ${FIELD_LIMITS.titleMin} characters.`
+                        : undefined,
+                  }));
                 }}
                 error={errors.title}
                 maxLength={FIELD_LIMITS.title}
@@ -686,7 +722,8 @@ const ProductFamilies = () => {
 
               {/* Category */}
               <FilterSelect
-                label="Category *"
+                label="Category"
+                required
                 options={categoryOptions}
                 value={
                   categoryOptions.find(

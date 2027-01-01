@@ -39,7 +39,7 @@ import { fetchAllBrands } from "./fetchAllBrands";
 import DefaultModal from "../../../components/Atoms/Modal/DefaultRightSideModal";
 import Input from "../../../components/Atoms/Input/Input";
 import FormSection from "../../../components/Atoms/FormSection/FormSection";
-import FormToggleRow from "../../../components/Atoms/FormToggleRow/FormToggleRow";
+import ToggleButton from "../../../components/Atoms/ToggleButton/ToggleButton";
 
 const INITIAL_FILTERS = {
   search: "",
@@ -809,19 +809,26 @@ const Brands = () => {
           </FormSection>
 
           {/* ==================== Status ==================== */}
-          <FormSection
-            title="Brand Status"
-            description="Enable or disable this brand."
-          >
-            <FormToggleRow
-              isToggle={!formData.isDisable}
-              handleClick={() =>
-                setFormData((prev) => ({
-                  ...prev,
-                  isDisable: !prev.isDisable,
-                }))
-              }
-            />
+          <FormSection>
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h3 className="text-xs font-semibold text-[#1E293B]">
+                  Brand Status
+                </h3>
+                <p className="mt-1 text-xs text-gray-500">
+                  Enable or disable this brand.
+                </p>
+              </div>
+              <ToggleButton
+                isToggle={!formData.isDisable}
+                handleClick={() =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    isDisable: !prev.isDisable,
+                  }))
+                }
+              />
+            </div>
           </FormSection>
         </form>
       </DefaultModal>

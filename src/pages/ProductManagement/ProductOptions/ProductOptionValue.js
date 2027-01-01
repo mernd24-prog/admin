@@ -16,6 +16,7 @@ import {
   DataTable,
   ConfirmModal,
   ExportButton,
+  BulkActionBar,
 } from "../../../components/Shared";
 import FormInput from "../../../components/Atoms/FormInput/FormInput";
 import DefaultModal from "../../../components/Atoms/Modal/DefaultRightSideModal";
@@ -27,6 +28,12 @@ import { useListPage } from "../../../hooks/useListPage";
 const idOf = (r) => r?._id || r?.id || "";
 const VALUE_NAME_LIMIT = 80;
 const VALUE_NAME_LIMIT_MESSAGE = `Value name cannot exceed ${VALUE_NAME_LIMIT} characters.`;
+const VALUE_CODE_MIN_LENGTH = 2;
+const VALUE_CODE_MAX_LENGTH = 50;
+const VALUE_CODE_LIMIT_MESSAGE = `Value code cannot exceed ${VALUE_CODE_MAX_LENGTH} characters.`;
+const SORT_ORDER_MAX = 99999;
+const SORT_ORDER_MAX_LENGTH = String(SORT_ORDER_MAX).length;
+const SORT_ORDER_LIMIT_MESSAGE = `Sort order cannot exceed ${SORT_ORDER_MAX_LENGTH} digits.`;
 const isValidSortOrder = (value) => Number.isFinite(value) && value >= 0;
 
 const emptyForm = {
@@ -216,10 +223,18 @@ export default function ProductOptionValue() {
     else if (form.name.length > VALUE_NAME_LIMIT) e.name = VALUE_NAME_LIMIT_MESSAGE;
     if (!isValidSortOrder(form.sortOrder)) {
       e.sortOrder = "Sort order must be zero or greater.";
+    } else if (String(form.sortOrder).length > SORT_ORDER_MAX_LENGTH) {
+      e.sortOrder = SORT_ORDER_LIMIT_MESSAGE;
     }
-    if (form.valueCode && !/^[a-z0-9_/-]+$/i.test(form.valueCode)) {
-      e.valueCode =
-        "Use letters, numbers, underscores, hyphens, or slashes only";
+    if (form.valueCode) {
+      if (form.valueCode.length < VALUE_CODE_MIN_LENGTH) {
+        e.valueCode = `Value code must be at least ${VALUE_CODE_MIN_LENGTH} characters.`;
+      } else if (form.valueCode.length > VALUE_CODE_MAX_LENGTH) {
+        e.valueCode = VALUE_CODE_LIMIT_MESSAGE;
+      } else if (!/^[a-z0-9_/-]+$/i.test(form.valueCode)) {
+        e.valueCode =
+          "Use letters, numbers, underscores, hyphens, or slashes only";
+      }
     }
     if (
       isColorSwatch &&
@@ -400,6 +415,46 @@ export default function ProductOptionValue() {
     return items;
   }, [items, selectedKeys]);
 
+  const loadAllExportRows = useCallback(async () => {
+    if (!selectedOptionId) return [];
+    const params = toQueryParams();
+    const query = {
+      optionId: selectedOptionId,
+      q: params.search || undefined,
+      active: params.active || undefined,
+      sortBy: params.sortBy,
+      sortDir: params.sortDir,
+    };
+    const pageSize = 100;
+    const firstPage = await dispatch(
+      getPlatformOptionValues({ ...query, page: 1, limit: pageSize }),
+    ).unwrap();
+    const firstRows = getListPayload({ data: firstPage });
+    const totalRows = getTotal({ data: firstPage }, firstRows.length);
+    const pageCount = Math.ceil(totalRows / pageSize);
+
+    if (pageCount <= 1) return firstRows;
+
+    const remainingPages = await Promise.all(
+      Array.from({ length: pageCount - 1 }, (_, index) =>
+        dispatch(
+          getPlatformOptionValues({
+            ...query,
+            page: index + 2,
+            limit: pageSize,
+          }),
+        ).unwrap(),
+      ),
+    );
+
+    return [
+      ...firstRows,
+      ...remainingPages.flatMap((pageData) =>
+        getListPayload({ data: pageData }),
+      ),
+    ];
+  }, [dispatch, selectedOptionId, toQueryParams]);
+
   return (
     <div>
       <PageHeader
@@ -420,6 +475,7 @@ export default function ProductOptionValue() {
           <div className="flex items-center gap-3">
             <ExportButton
               data={exportData}
+              loadRows={selectedKeys.length > 0 ? undefined : loadAllExportRows}
               filename="product-option-values"
               format="excel"
               sheetName="Product Option Values"
@@ -500,6 +556,15 @@ export default function ProductOptionValue() {
             selectable
             selectedKeys={selectedKeys}
             onSelectionChange={setSelectedKeys}
+            bulkActionBar={
+              <BulkActionBar
+                selectedCount={selectedKeys.length}
+                totalCount={items.length}
+                onClear={() => setSelectedKeys([])}
+                module="products"
+                loading={saving}
+              />
+            }
             rowKey={(row) => idOf(row)}
             emptyText="No values yet."
             emptyIcon={<MdTune size={40} className="text-gray-200" />}
@@ -538,8 +603,20 @@ export default function ProductOptionValue() {
         submitButtonText={editing ? "Update" : "Add Value"}
         closeButtonText="Cancel"
         loading={saving}
+        width="600px"
       >
-        <div className="space-y-4">
+        <div className="space-y-5">
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="mb-4">
+              <h3 className="text-sm font-semibold text-[#1E293B]">
+                Basic Information
+              </h3>
+              <p className="mt-1 text-xs text-gray-500">
+                Add a reusable value for this option.
+              </p>
+            </div>
+
+            <div className="space-y-4">
           <FormInput
             label="Value Name"
             name="name"
@@ -625,6 +702,9 @@ export default function ProductOptionValue() {
             onChange={(e) =>
               setForm((f) => ({ ...f, valueCode: e.target.value }))
             }
+            minLength={VALUE_CODE_MIN_LENGTH}
+            maxLength={VALUE_CODE_MAX_LENGTH}
+            limitMessage={VALUE_CODE_LIMIT_MESSAGE}
             placeholder="e.g. black, size_xl, 128gb"
             inputClassName="font-mono"
             error={errors.valueCode}
@@ -635,10 +715,15 @@ export default function ProductOptionValue() {
             name="sortOrder"
             type="number"
             min={0}
+            max={SORT_ORDER_MAX}
+            maxLength={SORT_ORDER_MAX_LENGTH}
+            limitMessage={SORT_ORDER_LIMIT_MESSAGE}
             value={form.sortOrder}
             onChange={handleSortOrderChange}
             error={errors.sortOrder}
           />
+            </div>
+          </div>
         </div>
       </DefaultModal>
 

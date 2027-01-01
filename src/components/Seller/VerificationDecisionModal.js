@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from "react";
 import DefaultMiddleModal from "../Atoms/Modal/DefaultMiddleModal ";
 
+const REJECTION_REASON_MAX_LENGTH = 500;
+const REJECTION_REASON_MIN_LENGTH = 5;
+const REJECTION_REASON_LIMIT_MESSAGE = `Rejection reason cannot exceed ${REJECTION_REASON_MAX_LENGTH} characters.`;
+
 /**
  * Reusable modal for KYC / bank / onboarding verification decisions.
  *
@@ -89,10 +93,20 @@ const VerificationDecisionModal = ({
       return;
     }
 
-    const missingReason = needsReason && !rejectionReason.trim();
+    const reasonLength = rejectionReason.trim().length;
+    const reasonError = needsReason
+      ? !reasonLength
+        ? `${rejectionLabel} is required`
+        : reasonLength < REJECTION_REASON_MIN_LENGTH
+          ? `${rejectionLabel} must be at least ${REJECTION_REASON_MIN_LENGTH} characters.`
+          : rejectionReason.length > REJECTION_REASON_MAX_LENGTH
+            ? REJECTION_REASON_LIMIT_MESSAGE
+            : ""
+      : "";
+    const missingReason = Boolean(reasonError);
     const missingRejectedDetails =
       needsReason && rejectionFieldOptions.length > 0 && !rejectionFields.length;
-    setError(missingReason ? `${rejectionLabel} is required` : "");
+    setError(reasonError);
     setRejectionFieldsError(
       missingRejectedDetails ? "Select at least one rejected detail." : "",
     );
@@ -190,7 +204,7 @@ const VerificationDecisionModal = ({
               {rejectionLabel} <span className="text-red-500">*</span>
             </label>
             <textarea
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--admin-blue)] resize-none"
+              className={`w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--admin-blue)] resize-none ${error && needsReason ? "border-red-400" : "border-gray-300"}`}
               rows={3}
               placeholder="Explain this decision..."
               value={rejectionReason}
@@ -198,7 +212,25 @@ const VerificationDecisionModal = ({
                 setRejectionReason(e.target.value);
                 setError("");
               }}
+              maxLength={REJECTION_REASON_MAX_LENGTH}
+              minLength={REJECTION_REASON_MIN_LENGTH}
+              aria-invalid={Boolean(error && needsReason)}
             />
+            <div className="flex justify-between gap-2">
+              {rejectionReason.trim().length > 0 &&
+              rejectionReason.trim().length < REJECTION_REASON_MIN_LENGTH ? (
+                <p className="text-xs text-red-600" role="status">
+                  {rejectionLabel} must be at least {REJECTION_REASON_MIN_LENGTH} characters.
+                </p>
+              ) : rejectionReason.length === REJECTION_REASON_MAX_LENGTH ? (
+                <p className="text-xs text-red-600" role="status">
+                  {REJECTION_REASON_LIMIT_MESSAGE}
+                </p>
+              ) : <span />}
+              <span className="text-xs text-gray-500">
+                {rejectionReason.length}/{REJECTION_REASON_MAX_LENGTH}
+              </span>
+            </div>
           </div>
         )}
 

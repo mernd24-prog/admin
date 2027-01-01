@@ -26,9 +26,11 @@ import { useListPage } from "../../../hooks/useListPage";
 import useDropdownOptions from "../../../hooks/useDropdownOptions";
 import DefaultModal from "../../../components/Atoms/Modal/DefaultRightSideModal";
 
-const FIELD_LIMITS = { name: 50, description: 500 };
+const FIELD_LIMITS = { name: 50, slug: 50, description: 500 };
+const FIELD_MIN_LENGTHS = { name: 2, slug: 2 };
 const LIMIT_MESSAGES = {
   name: `Name cannot exceed ${FIELD_LIMITS.name} characters.`,
+  slug: `Slug cannot exceed ${FIELD_LIMITS.slug} characters.`,
   description: `Description cannot exceed ${FIELD_LIMITS.description} characters.`,
 };
 
@@ -241,9 +243,17 @@ export default function ProductOptions() {
   const validate = () => {
     const e = {};
     if (!form.name.trim()) e.name = "Name is required";
+    else if (form.name.trim().length < FIELD_MIN_LENGTHS.name)
+      e.name = `Name must be at least ${FIELD_MIN_LENGTHS.name} characters.`;
     else if (form.name.length > FIELD_LIMITS.name) e.name = LIMIT_MESSAGES.name;
-    if (form.slug && !/^[a-z0-9-]+$/.test(form.slug))
-      e.slug = "Use lowercase letters, numbers, and hyphens only";
+    if (form.slug) {
+      if (form.slug.length < FIELD_MIN_LENGTHS.slug)
+        e.slug = `Slug must be at least ${FIELD_MIN_LENGTHS.slug} characters.`;
+      else if (form.slug.length > FIELD_LIMITS.slug)
+        e.slug = LIMIT_MESSAGES.slug;
+      else if (!/^[a-z0-9-]+$/.test(form.slug))
+        e.slug = "Use lowercase letters, numbers, and hyphens only";
+    }
     if (form.description.length > FIELD_LIMITS.description)
       e.description = LIMIT_MESSAGES.description;
     setErrors(e);
@@ -414,6 +424,40 @@ export default function ProductOptions() {
     return items;
   }, [items, selectedKeys]);
 
+  const loadAllExportRows = useCallback(async () => {
+    const params = toQueryParams();
+    const query = {
+      q: params.search || undefined,
+      active: params.active || undefined,
+      sortBy: params.sortBy,
+      sortDir: params.sortDir,
+    };
+    const pageSize = 100;
+    const firstPage = await dispatch(
+      getPlatformOptions({ ...query, page: 1, limit: pageSize }),
+    ).unwrap();
+    const firstRows = getListPayload({ data: firstPage });
+    const totalRows = getTotal({ data: firstPage }, firstRows.length);
+    const pageCount = Math.ceil(totalRows / pageSize);
+
+    if (pageCount <= 1) return firstRows;
+
+    const remainingPages = await Promise.all(
+      Array.from({ length: pageCount - 1 }, (_, index) =>
+        dispatch(
+          getPlatformOptions({ ...query, page: index + 2, limit: pageSize }),
+        ).unwrap(),
+      ),
+    );
+
+    return [
+      ...firstRows,
+      ...remainingPages.flatMap((pageData) =>
+        getListPayload({ data: pageData }),
+      ),
+    ];
+  }, [dispatch, toQueryParams]);
+
   return (
     <div>
       <PageHeader
@@ -424,21 +468,11 @@ export default function ProductOptions() {
           { label: "Option Masters" },
         ]}
         actions={
-          <div className="flex items-center gap-3">
-            <ExportButton
-              data={exportData}
-              filename="product-option-masters"
-              format="excel"
-              sheetName="Product Option Masters"
-              columns={columns}
-              requiredModule="products"
-            />
-            <PermissionGuard module="products" action={ACTIONS.CREATE} hide>
+          <PermissionGuard module="products" action={ACTIONS.CREATE} hide>
               <button onClick={openAdd}>
                 <MdAdd size={16} /> Add Option
               </button>
-            </PermissionGuard>
-          </div>
+          </PermissionGuard>
         }
       />
 
@@ -464,6 +498,17 @@ export default function ProductOptions() {
             isActionButton={true}
             isStatusAction={true}
             handleAction={handleBulkAction}
+            searchActionsAfterStatus={
+              <ExportButton
+                data={exportData}
+                loadRows={selectedKeys.length > 0 ? undefined : loadAllExportRows}
+                filename="product-option-masters"
+                format="excel"
+                sheetName="Product Option Masters"
+                columns={columns}
+                requiredModule="products"
+              />
+            }
             requiredModule="products"
             isSearchDown={false}
             defaultSearchOpen={true}
@@ -571,6 +616,7 @@ export default function ProductOptions() {
                 required
                 value={form.name}
                 onChange={handleInputChange}
+                minLength={FIELD_MIN_LENGTHS.name}
                 maxLength={FIELD_LIMITS.name}
                 limitMessage={LIMIT_MESSAGES.name}
                 error={errors.name}
@@ -582,6 +628,9 @@ export default function ProductOptions() {
                 name="slug"
                 value={form.slug}
                 onChange={handleInputChange}
+                minLength={FIELD_MIN_LENGTHS.slug}
+                maxLength={FIELD_LIMITS.slug}
+                limitMessage={LIMIT_MESSAGES.slug}
                 error={errors.slug}
                 placeholder="e.g. sleeve-length"
               />

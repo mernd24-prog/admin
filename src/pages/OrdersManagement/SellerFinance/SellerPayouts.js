@@ -446,7 +446,7 @@ const SellerPayouts = () => {
           key: "created_at",
           label: "Date",
           render: (value, row) =>
-            financeDateTime(
+            formatDateTime12Hour(
               row.processed_at || row.processedAt || value || row.createdAt,
             ),
         },

@@ -623,7 +623,7 @@ export const hsnValidationSchema = Yup.object({
     .transform((value) => (value === "" ? undefined : value))
 
     .min(3, "Description must be at least 3 characters")
-    .max(100, "Description must be no more than 100 characters"),
+    .max(500, "Description must be no more than 500 characters"),
   gstRate: taxRateSchema("GST rate"),
   cessRate: taxRateSchema("Compensation cess", false),
 });
